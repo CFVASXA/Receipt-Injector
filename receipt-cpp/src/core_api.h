@@ -96,6 +96,9 @@ RECEIPT_API int CoreBydvLoad(wchar_t* outMessage, int outMessageLen);
 RECEIPT_API int CoreBydvMapDriver(const wchar_t* driverPath, wchar_t* outMessage, int outMessageLen);
 // 卸载 BYOVD
 RECEIPT_API int CoreBydvUnload(void);
+// DSE 补丁：disable=0 禁用（g_CiOptions=0），非 0 恢复（g_CiOptions=6）。
+// 返回 0=成功；outAddress 可选回传 g_CiOptions 内核地址。
+RECEIPT_API int CoreDsePatch(int disable, uint64_t* outAddress, wchar_t* outMessage, int outMessageLen);
 
 // ============ 自检 ============
 RECEIPT_API int CoreSelfTest(wchar_t* outMessage, int outMessageLen);

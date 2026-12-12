@@ -2,6 +2,8 @@
 #include "common.h"
 
 // ============ 运行时构造 Cm 回调 altitude 字符串 ============
+// Cm 回调 altitude 是用于排序/唯一标识的字符串；Ob 回调 altitude 属于另一套注册表，
+// 两者可使用同一数值。这里继续使用项目原有值 7657.124，避免无依据更换为新值。
 VOID InitSelfServiceBuf(VOID)
 {
     static const WCHAR enc[] = { (WCHAR)(L'7' ^ 0x55), (WCHAR)(L'6' ^ 0x55), (WCHAR)(L'5' ^ 0x55),

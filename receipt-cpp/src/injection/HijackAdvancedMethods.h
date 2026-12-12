@@ -120,11 +120,6 @@ struct EntryPointMethod : IInjectMethod {
 
         std::wstring pathWithNull = MakeNullTerminated(ctx.dllPath);
         size_t pathByteLen = pathWithNull.size() * sizeof(wchar_t);
-        int stubLen = static_cast<int>(BuildLoadLibrary(loadLib, 0).size());
-
-        std::vector<uint8_t> backup(stubLen + pathByteLen);
-        if (!ReadProcessMemory(hProc, entry, backup.data(), backup.size(), &read))
-            return InjectResult::failure(L"备份入口点失败");
 
         void* pathMem = VirtualAllocEx(hProc, nullptr, pathByteLen, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
         if (!pathMem)
@@ -135,31 +130,39 @@ struct EntryPointMethod : IInjectMethod {
             return InjectResult::failure(L"写路径失败");
         }
 
-        uint64_t returnAddr = reinterpret_cast<uint64_t>(entry) + stubLen;
+        // 先构造 stub，再以【实际 stub 长度】计算跳回地址与备份区大小。
+        // 原实现用 BuildLoadLibrary 的 31 字节估算，但本 stub 是 42 字节，导致
+        // 备份区偏小（越界写）且 jmp 目标落在 stub 内部（执行垃圾指令）。
+        uint64_t returnAddr = reinterpret_cast<uint64_t>(entry);
         std::vector<uint8_t> stub;
         EmitBytes(stub, {0x48, 0x83, 0xEC, 0x28});
         EmitBytes(stub, {0x48, 0xB9}); EmitU64(stub, reinterpret_cast<uint64_t>(pathMem));
         EmitBytes(stub, {0x48, 0xB8}); EmitU64(stub, (uint64_t)loadLib);
         EmitBytes(stub, {0xFF, 0xD0});
         EmitBytes(stub, {0x48, 0x83, 0xC4, 0x28});
-        EmitBytes(stub, {0x48, 0xB8}); EmitU64(stub, returnAddr);
+        EmitBytes(stub, {0x48, 0xB8}); EmitU64(stub, returnAddr);  // 占位，稍后回填
         EmitBytes(stub, {0xFF, 0xE0});
 
-        std::vector<uint8_t> payload(backup.size());
-        memcpy(payload.data(), stub.data(), stub.size());
-        memcpy(payload.data() + stub.size(), pathWithNull.c_str(), pathByteLen);
+        size_t stubLen = stub.size();
+        returnAddr = reinterpret_cast<uint64_t>(entry) + stubLen;
+        // 回填 jmp 目标（stub 末尾倒数第 8 字节是 returnAddr 立即数）
+        memcpy(stub.data() + stubLen - 8, &returnAddr, 8);
+
+        std::vector<uint8_t> backup(stubLen);
+        if (!ReadProcessMemory(hProc, entry, backup.data(), backup.size(), &read))
+            return InjectResult::failure(L"备份入口点失败");
 
         DWORD oldProt = 0;
-        if (!VirtualProtectEx(hProc, entry, payload.size(), PAGE_EXECUTE_READWRITE, &oldProt)) {
+        if (!VirtualProtectEx(hProc, entry, stubLen, PAGE_EXECUTE_READWRITE, &oldProt)) {
             VirtualFreeEx(hProc, pathMem, 0, MEM_RELEASE);
             return InjectResult::failure(L"VirtualProtectEx 失败");
         }
-        if (!WriteProcessMemory(hProc, entry, payload.data(), payload.size(), &written)) {
-            VirtualProtectEx(hProc, entry, payload.size(), oldProt, &oldProt);
+        if (!WriteProcessMemory(hProc, entry, stub.data(), stubLen, &written)) {
+            VirtualProtectEx(hProc, entry, stubLen, oldProt, &oldProt);
             VirtualFreeEx(hProc, pathMem, 0, MEM_RELEASE);
             return InjectResult::failure(L"写入口点失败");
         }
-        VirtualProtectEx(hProc, entry, payload.size(), oldProt, &oldProt);
+        VirtualProtectEx(hProc, entry, stubLen, oldProt, &oldProt);
 
         HANDLE th = CreateRemoteThread(hProc, nullptr, 0,
             reinterpret_cast<LPTHREAD_START_ROUTINE>(entry), nullptr, 0, nullptr);

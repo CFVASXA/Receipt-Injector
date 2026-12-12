@@ -1,7 +1,7 @@
 # Receipt C++ 原生版 - CMake 构建
 # 支持 MSVC 与 Clang-cl（为 AxProtector CTP 编译期保护铺路）
 cmake_minimum_required(VERSION 3.20)
-project(Receipt LANGUAGES CXX)
+project(Receipt LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -49,6 +49,7 @@ set_target_properties(Receipt PROPERTIES
 # ============ ReceiptCore.dll：核心逻辑（供 C# P/Invoke + 加壳） ============
 add_library(ReceiptCore SHARED
     src/core_api.cpp
+    src/kernel/hde/hde64.c
 )
 
 target_include_directories(ReceiptCore PRIVATE src)

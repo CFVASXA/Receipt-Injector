@@ -97,12 +97,12 @@ public:
         }
     }
 
-    // 标记系统关键进程
+    // 系统关键进程标记已全局停用。
+    // RtlSetProcessIsCritical(TRUE) 会使进程终止直接触发 CRITICAL_PROCESS_DIED (0xEF)，
+    // 对主程序/GUI 的退出路径不可接受。保留接口以兼容现有调用点，但绝不调用 NTDLL。
     static bool SetCriticalProcess(bool critical) {
-        using RtlSetProcessIsCriticalFn = NTSTATUS(NTAPI*)(BOOL, BOOL*, BOOL);
-        auto fn = reinterpret_cast<RtlSetProcessIsCriticalFn>(Resolve(L"ntdll.dll", "RtlSetProcessIsCritical"));
-        if (!fn) return false;
-        return fn(critical ? TRUE : FALSE, nullptr, FALSE) == 0;
+        (void)critical;
+        return false;
     }
 
     // NTDLL Unhooking：从磁盘 ntdll 恢复 .text 段

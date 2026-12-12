@@ -105,6 +105,9 @@ namespace Receipt
         [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
         private static extern int CoreBydvUnload();
 
+        [DllImport(DllName, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
+        private static extern int CoreDsePatch(int disable, out ulong outAddress, StringBuilder outMessage, int outMessageLen);
+
         // ============ 自检 ============
         [DllImport(DllName, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
         private static extern int CoreSelfTest(StringBuilder outMessage, int outMessageLen);
@@ -385,6 +388,43 @@ namespace Receipt
 
         public static void BydvUnload() => CoreBydvUnload();
 
+        // ============ DSE 补丁（PatchGuard 窗口控制） ============
+
+        // disable=false：禁用 DSE（写 g_CiOptions=0）；disable=true：恢复默认（写 6）。
+        // gCiOptions 回传定位到的内核地址（供日志）。
+        public static OpResult DsePatch(bool disable, out ulong gCiOptions)
+        {
+            var sb = new StringBuilder(512);
+            ulong addr = 0;
+            var r = Make(CoreDsePatch(disable ? 1 : 0, out addr, sb, sb.Capacity), sb);
+            gCiOptions = addr;
+            return r;
+        }
+
+        // 原子加载：禁用 DSE → SCM 加载驱动 → 恢复 DSE（把 g_CiOptions 被修改的窗口压到最小）。
+        public static OpResult DseLoadDriverAtomic(string driverPath)
+        {
+            ulong addr;
+            var off = DsePatch(false, out addr);
+            if (!off.Ok) return off;
+
+            OpResult load;
+            OpResult restore = null;
+            try
+            {
+                load = DriverLoad(driverPath);   // sc create + sc start
+            }
+            finally
+            {
+                restore = DsePatch(true, out addr);   // 无论成败都恢复
+            }
+
+            // 若恢复 DSE 失败，追加告警（残留 DSE=0 会增加 PatchGuard 风险）
+            if (!restore.Ok)
+                load.Message = load.Message + "\n[警告] DSE 恢复失败：" + restore.Message;
+            return load;
+        }
+
         public static OpResult SelfTest()
         {
             var sb = new StringBuilder(1024);
@@ -486,10 +526,11 @@ namespace Receipt
 
         public sealed class ProviderInfo
         {
-            public string Name = "";
-            public string Status = "";
-            public string Detail = "";
-            public string Blacklist = "";
+            // WPF Binding 只会读取 CLR 属性，不会绑定 public field；使用属性以确保 provider 列表实际显示。
+            public string Name { get; set; } = "";
+            public string Status { get; set; } = "";
+            public string Detail { get; set; } = "";
+            public string Blacklist { get; set; } = "";
         }
 
         public static System.Collections.Generic.List<ProviderInfo> GetProviders()

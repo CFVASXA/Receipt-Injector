@@ -9,6 +9,7 @@
 #include "evasion/Forensics.h"
 #include "kernel/KernelRwChain.h"
 #include "kernel/KernelMapper.h"
+#include "kernel/DsePatch.h"
 #include "injection/InjectMethodRegistry.h"
 #include "SelfTest.h"
 #include "HypervisorDetect.h"
@@ -271,6 +272,49 @@ RECEIPT_API int CoreBydvMapDriver(const wchar_t* driverPath, wchar_t* outMessage
 
 RECEIPT_API int CoreBydvUnload(void) {
     KernelRwChain::Unload();
+    return 0;
+}
+
+// ============ DSE 补丁（PatchGuard 窗口控制） ============
+// disable: 0=禁用 DSE（写 g_CiOptions=0），非 0=恢复默认（写 g_CiOptions=6）。
+// 返回 0=成功；outAddress 可选回传 g_CiOptions 内核地址（供日志）。
+RECEIPT_API int CoreDsePatch(int disable, uint64_t* outAddress, wchar_t* outMessage, int outMessageLen) {
+    IKernelRw* rw = KernelRwChain::Current();
+    if (!rw) {
+        std::wstring log;
+        if (!KernelRwChain::Load(log)) {
+            WriteMsg(outMessage, outMessageLen, L"BYOVD 后端加载失败：\n" + log);
+            return 1;
+        }
+        rw = KernelRwChain::Current();
+        if (!rw) { WriteMsg(outMessage, outMessageLen, L"BYOVD 后端加载失败"); return 1; }
+    }
+
+    uint64_t addr = 0;
+    uint32_t value = disable ? 6u : 0u;
+    int rc = DsePatch::SetDse(rw, value, &addr);
+    if (rc != 0) {
+        const wchar_t* reasons[] = {
+            L"成功",
+            L"BYOVD 后端未就绪",
+            L"定位 ci.dll 失败",
+            L"定位 g_CiOptions 失败",
+            L"g_CiOptions 地址越界（模式匹配误命中，已熔断）",
+            L"写入/校验失败",
+            L"Win11 起 ci.dll 写保护，拒绝写 g_CiOptions（防蓝屏）",
+        };
+        const wchar_t* reason = (rc >= 1 && rc <= 6) ? reasons[rc] : L"未知错误";
+        wchar_t buf[256];
+        swprintf_s(buf, L"DSE 补丁失败（错误码 %d）：%s", rc, reason);
+        WriteMsg(outMessage, outMessageLen, buf);
+        return rc;
+    }
+    if (outAddress) *outAddress = addr;
+
+    wchar_t buf[256];
+    swprintf_s(buf, L"DSE %ls，g_CiOptions @ 0x%llX 已写入 0x%X",
+        disable ? L"已恢复(6)" : L"已禁用(0)", addr, value);
+    WriteMsg(outMessage, outMessageLen, buf);
     return 0;
 }
 

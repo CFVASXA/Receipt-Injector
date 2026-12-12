@@ -127,10 +127,13 @@ NTSTATUS CmCallbackHide(ULONG enable)
     {
         if (g_cmRegistered) return STATUS_SUCCESS;
         RtlInitUnicodeString(&g_selfServicePath, g_selfServiceBuf);
-        // 治本：CmRegisterCallbackEx 签名 = (Function, Altitude, Driver, Context, Cookie(输出), Reserved)。
-        // 原实现把 &g_cmCookie 误传到 Driver 位置、Context 传 NULL，而回调里把 context 当 cookie 用，
-        // 导致 CmCallbackGetKeyObjectIDEx(NULL) 收到空 cookie。正确：Context=&g_cmCookie，Driver=NULL。
-        NTSTATUS st = CmRegisterCallbackEx(CmSelfHideCallback, &g_selfServicePath, NULL, &g_cmCookie, &g_cmCookie, NULL);
+        // CmRegisterCallbackEx 签名 = (Function, Altitude, Driver, Context, Cookie(输出), Reserved)。
+        // Driver 参数必须传有效驱动对象；此前传 NULL 是注册失败的直接缺陷。
+        // Context=&g_cmCookie 供回调解析 Key Object ID。Altitude 保持项目既有值。
+        PDRIVER_OBJECT driverObj = (g_dev != NULL) ? g_dev->DriverObject : NULL;
+        if (driverObj == NULL)
+            return STATUS_INVALID_DEVICE_STATE;
+        NTSTATUS st = CmRegisterCallbackEx(CmSelfHideCallback, &g_selfServicePath, driverObj, &g_cmCookie, &g_cmCookie, NULL);
         if (NT_SUCCESS(st)) g_cmRegistered = TRUE;
         DBG_PRINT("[ReceiptDriver] CmRegisterCallback 隐身 %s (0x%X)\n", NT_SUCCESS(st) ? "已注册" : "失败", st);
         return st;

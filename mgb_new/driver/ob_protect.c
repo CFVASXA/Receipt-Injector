@@ -47,34 +47,77 @@ static OB_PREOP_CALLBACK_STATUS PreOperation(
     return OB_PREOP_SUCCESS;
 }
 
+// 注册 Ob 回调。
+//
+// 【关键修复：altitude 冲突自愈】
+// 背景：BYOVD 手动映射的驱动实例没有正规 DriverUnload，其映像驻留内核、
+// Ob 回调无法注销，会永久占用一个 altitude。此前用单一固定 altitude
+// "7657.124"，导致：只要历史上做过一次 BYOVD 映射（哪怕之后改用 SCM 正规
+// 加载），新实例注册 Ob 回调必然 STATUS_FLT_INSTANCE_ALTITUDE_COLLISION，
+// 「隐藏自身」永久失效，只能重启系统才能恢复。
+//
+// 现改为：优先使用 "7657.124"（与历史一致），若冲突则序号递增重试，
+// 直到找到一个空闲 altitude（7657.124 → 7657.125 → … → 7657.200）。
+//
+// 安全性：残留旧回调指向的旧映像通常仍驻留内核（BYOVD 映射的 NonPagedPool
+// 内存不会自动释放），其 PreOperation 仍指向同一段有效代码；且多个回调只是
+// 各自独立执行同一进程保护逻辑，多一个无害，不会悬空崩溃。相比「注册直接
+// 失败导致功能全废」，递增重试是正确取舍。
 static NTSTATUS RegisterObCallbacks(void)
 {
     if (g_obHandle != NULL)
         return STATUS_SUCCESS;
 
-    OB_OPERATION_REGISTRATION op;
-    OB_CALLBACK_REGISTRATION reg;
-    RtlZeroMemory(&op, sizeof(op));
-    RtlZeroMemory(&reg, sizeof(reg));
+    NTSTATUS last = STATUS_UNSUCCESSFUL;
 
-    op.ObjectType = PsProcessType;
-    op.Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;
-    op.PreOperation = PreOperation;
-    op.PostOperation = NULL;
+    for (ULONG seq = 124; seq <= 200; seq++)
+    {
+        WCHAR altBuf[32];
+        // 不用 RtlStringCchPrintfW：当前 native driver link 配置未链接 UCRT，
+        // 该调用会引入 __stdio_common_vswprintf 并导致 LNK2019。
+        // 7657. + 3 位十进制序号（124..200）手工构造，缓冲区固定且有界。
+        altBuf[0] = L'7'; altBuf[1] = L'6'; altBuf[2] = L'5'; altBuf[3] = L'7'; altBuf[4] = L'.';
+        altBuf[5] = (WCHAR)(L'0' + (seq / 100));
+        altBuf[6] = (WCHAR)(L'0' + ((seq / 10) % 10));
+        altBuf[7] = (WCHAR)(L'0' + (seq % 10));
+        altBuf[8] = 0;
 
-    reg.Version = OB_FLT_REGISTRATION_VERSION;
-    reg.OperationRegistrationCount = 1;
-    reg.OperationRegistration = &op;
-    reg.RegistrationContext = NULL;
+        UNICODE_STRING altitude;
+        RtlInitUnicodeString(&altitude, altBuf);
 
-    // 固定 altitude：治本而非随机化。
-    // 随机 altitude 会让"第 1 次未注销干净 + 第 2 次再注册"两个悬空回调共存，
-    // 旧回调 PreOperation 指向已释放映像 → 蓝屏。固定 altitude 下，第 2 次注册若
-    // 旧回调残留会因 altitude 冲突明确失败（STATUS_FLT_INSTANCE_ALTITUDE_COLLISION），
-    // 驱动能检测到残留并拒绝加载，而非静默共存导致蓝屏。
-    RtlInitUnicodeString(&reg.Altitude, L"7657.124");
+        OB_OPERATION_REGISTRATION op;
+        OB_CALLBACK_REGISTRATION reg;
+        RtlZeroMemory(&op, sizeof(op));
+        RtlZeroMemory(&reg, sizeof(reg));
 
-    return ObRegisterCallbacks(&reg, &g_obHandle);
+        op.ObjectType = PsProcessType;
+        op.Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;
+        op.PreOperation = PreOperation;
+        op.PostOperation = NULL;
+
+        reg.Version = OB_FLT_REGISTRATION_VERSION;
+        reg.OperationRegistrationCount = 1;
+        reg.OperationRegistration = &op;
+        reg.RegistrationContext = NULL;
+        reg.Altitude = altitude;
+
+        NTSTATUS st = ObRegisterCallbacks(&reg, &g_obHandle);
+        if (NT_SUCCESS(st))
+        {
+            DBG_PRINT("[ReceiptDriver] Ob 回调注册成功 altitude=%ws\n", altBuf);
+            return STATUS_SUCCESS;
+        }
+
+        last = st;
+        DBG_PRINT("[ReceiptDriver] Ob 回调 altitude=%ws 注册失败 (0x%X)\n", altBuf, st);
+
+        // 仅 altitude 冲突才继续递增重试；其他错误（参数非法/内存不足）直接返回。
+        if (st != STATUS_FLT_INSTANCE_ALTITUDE_COLLISION)
+            return st;
+    }
+
+    DBG_PRINT("[ReceiptDriver] Ob 回调注册失败：7657.124~7657.200 全部冲突（历史残留过多，建议重启）\n");
+    return last;
 }
 
 NTSTATUS ProtectProcess(ULONG pid)

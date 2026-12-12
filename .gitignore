@@ -66,3 +66,13 @@ legacy/
 
 # 第三方参考源码（各自独立仓库，来源 KDU/kdmapper/DSEFix 等，不重复提交）
 opensource/
+
+# 本地打包产物与备用构建目录
+dist/
+Receipt-v3.2-win-x64 (2)/
+receipt-cpp/build-*/
+
+# 本地签名/TSA 材料包含私钥与证书，禁止提交到公开仓库
+tools/driver-pack/
+tools/tsa/
+tools/tsa-worker/

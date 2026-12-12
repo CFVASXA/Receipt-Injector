@@ -288,7 +288,7 @@ private:
         MakeButton(L"NTDLL Unhook", IDC_UNHOOK_BTN, 1, 300, 60);
         MakeButton(L"遥测静默", IDC_TELEMETRY_BTN, 1, 440, 60);
         MakeButton(L"伪造栈锚点", IDC_SPOOF_ANCHOR_BTN, 1, 20, 100);
-        MakeButton(L"关键进程保护", IDC_CRITICAL_BTN, 1, 160, 100);
+        MakeButton(L"关键进程保护（停用）", IDC_CRITICAL_BTN, 1, 160, 100);
         MakeButton(L"W→X 翻转", IDC_FLIP_WX_BTN, 1, 300, 100);
         MakeButton(L"延迟删除", IDC_DELAY_DEL_BTN, 1, 440, 100);
     }
@@ -376,7 +376,7 @@ private:
             AppendLog(buf);
             break;
         }
-        case IDC_CRITICAL_BTN: AppendLog(Evasion::SetCriticalProcess(true) ? L"[OK] 已设为关键进程（退出即蓝屏）" : L"[ERR] 设置失败（需管理员）"); break;
+        case IDC_CRITICAL_BTN: AppendLog(L"[INFO] 关键进程标记已停用：避免进程意外退出导致系统 BugCheck 0xEF"); break;
         case IDC_FLIP_WX_BTN: {
             uint32_t pid = GetSelectedPid();
             if (pid) {

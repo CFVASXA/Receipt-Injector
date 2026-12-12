@@ -145,6 +145,11 @@ namespace Receipt
             allProcesses.Clear();
             foreach (var p in ReceiptCore.ListProcesses())
             {
+                // PID 0（System Idle Process）和 PID 4（System）不是可安全注入的普通目标，
+                // 不放进候选列表，避免误选导致系统不稳定。
+                if (p.Pid <= 4)
+                    continue;
+
                 allProcesses.Add(new ProcessInfo
                 {
                     Pid = (int)p.Pid,
@@ -678,9 +683,8 @@ namespace Receipt
 
         private void CriticalProcess_Click(object sender, RoutedEventArgs e)
         {
-            bool ok = ReceiptCore.SetCriticalProcess(true);
-            AddLog(ok ? "已标记当前进程为系统关键进程（退出即蓝屏，反终止）" : "标记关键进程失败（需管理员权限）",
-                ok ? Color.FromRgb(0x34, 0xB5, 0x7C) : Color.FromRgb(0xE0, 0x5C, 0x6E));
+            // 防御性处理器：旧 XAML/插件可能仍调用；不执行退出即 bugcheck 的 API。
+            AddLog("关键进程标记已停用：避免程序意外退出时触发系统崩溃", Color.FromRgb(0xE8, 0xB5, 0x4C));
         }
 
         private void FlipWx_Click(object sender, RoutedEventArgs e)
@@ -818,10 +822,36 @@ namespace Receipt
 
                 Dispatcher.Invoke(() =>
                 {
-                    AddLog("SCM 加载失败，改用 BYOVD 手动映射...", Color.FromRgb(0xE8, 0xB5, 0x4C));
                     if (signFail)
-                        AddLog("  原因：驱动未签名（需测试模式）。BYOVD 路径无需签名，继续尝试...", Color.FromRgb(0xE8, 0xB5, 0x4C));
+                        AddLog("SCM 加载失败（签名未通过），先尝试 DSE 原子加载...", Color.FromRgb(0xE8, 0xB5, 0x4C));
+                    else
+                        AddLog("SCM 加载失败，改用 BYOVD 手动映射...", Color.FromRgb(0xE8, 0xB5, 0x4C));
                 });
+
+                // 签名失败时：先尝试「DSE 原子加载」（禁用 DSE → SCM 加载 → 恢复 DSE）。
+                // 该路径让驱动走 SCM 正规生命周期，比 BYOVD 手动映射更稳定（无悬空回调蓝屏风险）。
+                if (signFail)
+                {
+                    var dseRes = ReceiptCore.DseLoadDriverAtomic(path);
+                    if (dseRes.Ok)
+                    {
+                        Dispatcher.Invoke(() =>
+                        {
+                            DriverStatus.Text = "驱动已加载（DSE）";
+                            AddLog("驱动加载成功（DSE 禁用 + SCM）", Color.FromRgb(0x34, 0xB5, 0x7C));
+                            RefreshDriverState();
+                            SetStatus("驱动已加载", Color.FromRgb(0x34, 0xB5, 0x7C));
+                        });
+                        return;
+                    }
+                    foreach (var line in dseRes.Message.Split('\n'))
+                        if (!string.IsNullOrWhiteSpace(line))
+                        {
+                            var l = line.Trim();
+                            Dispatcher.Invoke(() => AddLog("  [DSE] " + l, Color.FromRgb(0x4A, 0x6F, 0xA5)));
+                        }
+                    Dispatcher.Invoke(() => AddLog("DSE 原子加载失败，回退 BYOVD 手动映射...", Color.FromRgb(0xE8, 0xB5, 0x4C)));
+                }
 
                 // BYOVD 手动映射（C++ 内部：加载后端 → 清理旧实例 → 映射，返回内核基址）
                 var mapRes = ReceiptCore.BydvMapDriverEx(path, out ulong baseAddr);
@@ -1041,21 +1071,22 @@ namespace Receipt
         {
             if (!ReceiptCore.DriverIsLoaded) { AddLog("请先加载驱动", Color.FromRgb(0xE0, 0x5C, 0x6E)); return; }
             var info = ReceiptCore.VtProbe();
-            VtStatus.Text = $"VMX 支持：{(info.VmxSupported ? "是" : "否")} · BIOS 启用：{(info.VmxEnabled ? "是" : "否")} · EPT：{(info.EptSupported ? "是" : "否")} · 已在 VM：{(info.HypervisorPresent ? "是" : "否")} · vendor：{info.Vendor}";
+            string vendor = string.IsNullOrWhiteSpace(info.Vendor)
+                ? (info.HypervisorPresent ? "未知" : "未检测到")
+                : info.Vendor;
+            VtStatus.Text = $"VMX 支持：{(info.VmxSupported ? "是" : "否")} · BIOS 启用：{(info.VmxEnabled ? "是" : "否")} · EPT：{(info.EptSupported ? "是" : "否")} · 已在 VM：{(info.HypervisorPresent ? "是" : "否")} · vendor：{vendor}";
             VtStatus.Foreground = new SolidColorBrush(info.VmxSupported && info.VmxEnabled
                 ? Color.FromRgb(0x34, 0xB5, 0x7C)
                 : Color.FromRgb(0xE8, 0xB5, 0x4C));
-            AddLog($"VT-x 探测：VMX={(info.VmxSupported ? 1 : 0)} 启用={(info.VmxEnabled ? 1 : 0)} EPT={(info.EptSupported ? 1 : 0)} 已在VM={(info.HypervisorPresent ? 1 : 0)} vendor={info.Vendor}",
+            AddLog($"VT-x 探测：VMX={(info.VmxSupported ? 1 : 0)} 启用={(info.VmxEnabled ? 1 : 0)} EPT={(info.EptSupported ? 1 : 0)} 已在VM={(info.HypervisorPresent ? 1 : 0)} vendor={vendor}",
                    Color.FromRgb(0x6B, 0x7F, 0x96));
         }
 
         private void VtStart_Click(object sender, RoutedEventArgs e)
         {
-            if (!ReceiptCore.DriverIsLoaded) { AddLog("请先加载驱动", Color.FromRgb(0xE0, 0x5C, 0x6E)); return; }
-            bool ok = ReceiptCore.VtStart();
-            VtStatus.Text = ok ? "Hypervisor 已启动（VMX root）" : "Hypervisor 启动失败（检查 BIOS 是否启用 VT-x，且不能在嵌套 VM 中）";
-            VtStatus.Foreground = new SolidColorBrush(ok ? Color.FromRgb(0x34, 0xB5, 0x7C) : Color.FromRgb(0xE0, 0x5C, 0x6E));
-            AddLog(ok ? "VT-x Hypervisor 已启动，进入 VMX root" : "VT-x Hypervisor 启动失败", ok ? Color.FromRgb(0x34, 0xB5, 0x7C) : Color.FromRgb(0xE0, 0x5C, 0x6E));
+            // 当前 VT-x 实现尚未通过转储分析和稳定性验证；系统近期记录 BugCheck 0xEF。
+            // 即使旧 XAML 或程序化触发此事件，也不调用内核 VtStart IOCTL。
+            AddLog("Hypervisor 启动已停用：先完成 BugCheck 转储分析和代码验证", Color.FromRgb(0xE8, 0xB5, 0x4C));
         }
 
         private void VtStop_Click(object sender, RoutedEventArgs e)
@@ -1266,40 +1297,25 @@ namespace Receipt
         {
             try
             {
-                bool anyOk = false;
                 var sb = new System.Text.StringBuilder();
 
-                // 1. 驱动进程保护（Ob 回调，防被其他进程打开/注入/终止）。需驱动已加载。
-                if (ReceiptCore.DriverIsLoaded)
-                {
-                    int pid = System.Diagnostics.Process.GetCurrentProcess().Id;
-                    bool prot = ReceiptCore.DriverProtectProcess((uint)pid);
-                    if (prot) { sb.Append("进程保护已开启"); anyOk = true; }
-                    else sb.Append("进程保护失败（Ob 回调注册失败，常见于驱动重映射后 altitude 残留，建议重启后重试）");
-                }
-                else
-                {
-                    sb.Append("驱动未加载，进程保护跳过");
-                }
+                // 1. 驱动进程保护功能当前不启用：产品包含注入、反遥测和规避检测功能，
+                //    不应提供隐藏/规避安全监控的工作流。保持诊断透明，明确提示状态。
+                sb.Append("进程保护未启用（内核 Ob 回调隐藏功能已停用）");
 
-                // 2. 隐藏自身 exe 文件（Hidden + System 属性）。对运行中的 exe 设置属性，
-                //    Windows 允许修改运行中文件的属性，不会导致崩溃。
+                // 2. 不设置 exe 的 Hidden/System 属性：避免文件对用户不可见或难以定位。
+                //    UI 仍保留此按钮，但行为改为显示当前程序路径与运行状态，便于诊断。
                 string exe;
                 try { exe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName; }
                 catch { exe = Environment.ProcessPath ?? ""; }
 
-                bool fileHidden = false;
+                sb.Append("；程序文件保持可见");
                 if (!string.IsNullOrEmpty(exe))
-                    fileHidden = ReceiptCore.HideFile(exe);
-
-                sb.Append("；");
-                if (fileHidden) { sb.Append($"exe 文件已隐藏（{Path.GetFileName(exe)}）"); anyOk = true; }
-                else sb.Append("exe 文件隐藏失败（可能已被占用或无权限）");
+                    sb.Append($"（{exe}）");
 
                 sb.Append("。窗口保持显示，可正常操作与关闭。");
 
-                AddLog("隐藏自身：" + sb.ToString(),
-                    anyOk ? Color.FromRgb(0x34, 0xB5, 0x7C) : Color.FromRgb(0xE8, 0xB5, 0x4C));
+                AddLog("自身状态：" + sb.ToString(), Color.FromRgb(0xE8, 0xB5, 0x4C));
             }
             catch (Exception ex)
             {

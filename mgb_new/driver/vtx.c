@@ -142,6 +142,7 @@
 
 // 控制位
 #define PIN_BASED_EXT_INTR_EXITING        0x1
+#define PIN_BASED_ACK_INTR_ON_EXIT        0x8000  // bit 15：acknowledge interrupt on exit
 #define PROC_BASED_SECONDARY_CONTROLS     0x80000000ULL
 #define PROC_BASED_CPUID_EXITING          0x400000ULL   // bit 22：CPUID exiting
 #define PROC_BASED_RDTSC_EXITING          0x1000ULL     // bit 12：RDTSC exiting
@@ -1005,10 +1006,15 @@ static ULONG64 VtBuildEptIdentityMap(PVOID* outPml4Va, PVOID* outPdptVa)
             maxEnd = end;
     }
 
-    // 需要的 PD 页数（每页覆盖 1GB = 512 个 2MB 大页）
-    ULONG pdPageCount = (ULONG)((maxEnd + (1ULL * 1024 * 1024 * 1024) - 1) / (1ULL * 1024 * 1024 * 1024));
-    if (pdPageCount == 0) pdPageCount = 1;
-    if (pdPageCount > VT_MAX_EPT_PD_PAGES) pdPageCount = VT_MAX_EPT_PD_PAGES;
+    // 需要的 PD 页数（每页覆盖 1GB = 512 个 2MB 大页）。
+    // 关键修复：覆盖范围必须包含 MMIO 区域（PCI/显卡/网卡/磁盘控制器/HPET/APIC 的
+    // 寄存器映射在 3GB-4GB 的 hole 或 RAM 顶端之上），否则 guest 访问 MMIO 时 EPT
+    // 无对应项 → EPT violation → handler 注入 #PF → 内核访问设备寄存器时崩溃（蓝屏）。
+    // 采用全量覆盖：分配全部 VT_MAX_EPT_PD_PAGES（512）个 PD 页，覆盖 512GB 物理
+    // 地址空间，绝对覆盖所有 RAM + 低位/高位 MMIO，无需精确枚举 MMIO 范围
+    // （高位 MMIO 常紧跟 RAM 顶端之上，距离不定）。未映射的"幽灵地址"（无物理设备
+    // 的 GPA）不会被 guest 内核访问，映射之无害。
+    ULONG pdPageCount = VT_MAX_EPT_PD_PAGES;
 
     // PDPT 页：512 项，每项 1 个 PD 页（1GB），1 个 PDPT 页覆盖 512GB。
     // pdPageCount 上限 512（VT_MAX_EPT_PD_PAGES），所以 1 个 PDPT 页足够。
@@ -1056,36 +1062,35 @@ static ULONG64 VtBuildEptIdentityMap(PVOID* outPml4Va, PVOID* outPdptVa)
     ULONG64* pml4 = (ULONG64*)pml4Va;
     pml4[0] = pdptPa | EPT_READ | EPT_WRITE | EPT_EXECUTE;
 
-    // 遍历物理内存范围，填充对应 2MB 大页项（identity map）
+    // 关键修复：identity map 覆盖 [0, pdPageCount*1GB) 的【所有】2MB 页（含 MMIO hole
+    // 和 RAM 之间的 gap），不再只映射 MmGetPhysicalMemoryRanges 返回的 RAM 范围。
+    // 原实现只映射 RAM，导致 guest 访问 MMIO（HPET/APIC/PCI/显卡/网卡/磁盘控制器
+    // 寄存器，映射在 RAM 之外的保留地址）时 EPT 无对应项 → EPT violation →
+    // handler 注入 #PF → 内核/驱动访问 MMIO 时 page fault → 蓝屏。
+    // 现对覆盖范围内每个 2MB 页做 identity map（GPA == HPA），MMIO 地址的 identity
+    // 映射指向真实设备寄存器，访问即透传，语义正确。
     ULONG64 mappedPages = 0;
-    for (ULONG r = 0; ranges[r].NumberOfBytes.QuadPart != 0; r++)
+    ULONG64 total2m = (ULONG64)pdPageCount * 512ULL;
+    for (ULONG64 idx2m = 0; idx2m < total2m; idx2m++)
     {
-        ULONG64 base = ranges[r].BaseAddress.QuadPart;
-        ULONG64 bytes = ranges[r].NumberOfBytes.QuadPart;
+        ULONG pdIndex = (ULONG)(idx2m / 512);
+        ULONG pdOffset = (ULONG)(idx2m % 512);
 
-        // 该范围起始的 2MB 页索引（按 2MB 对齐向下取整）
-        ULONG64 start2m = base / (2 * 1024 * 1024);
-        ULONG64 end2m = (base + bytes + (2 * 1024 * 1024) - 1) / (2 * 1024 * 1024);
+        ULONG64* pd = (ULONG64*)g_eptPdVas[pdIndex];
+        if (!pd)
+            continue;
 
-        for (ULONG64 idx2m = start2m; idx2m < end2m; idx2m++)
-        {
-            // idx2m 对应的 1GB 段（PD 页）和段内偏移
-            ULONG pdIndex = (ULONG)(idx2m / 512);
-            ULONG pdOffset = (ULONG)(idx2m % 512);
+        ULONG64 hpa = idx2m * (2 * 1024 * 1024);
 
-            if (pdIndex >= g_eptPdPageCount)
-                continue; // 超出分配的 PD 页（理论不会，maxEnd 已覆盖）
-
-            ULONG64* pd = (ULONG64*)g_eptPdVas[pdIndex];
-            if (!pd)
-                continue;
-
-            ULONG64 hpa = idx2m * (2 * 1024 * 1024);
-            // ignore PAT（bit 6）=1：memory type 由 EPT 项直接决定（WB），
-            // 不受 guest PAT 影响。accessed（bit 8）=1：避免 accessed 位 EPT violation。
-            pd[pdOffset] = hpa | EPT_READ | EPT_WRITE | EPT_EXECUTE | EPT_MEMORY_TYPE_WB | EPT_IGNORE_PAT | EPT_SUPER_PAGE | EPT_ACCESSED;
-            mappedPages++;
-        }
+        // ignore PAT（bit 6）=1：memory type 由 EPT 项直接决定，不受 guest PAT 影响。
+        // accessed（bit 8）=1：避免 accessed 位 EPT violation。
+        // super page（bit 7）=1：2MB 大页。
+        // memory type 统一 WB(6)：RAM 用 WB 正确；MMIO 用 WB 是「避免蓝屏 + 避免
+        // UC-大页 misconfig」的工程折中（UC 内存类型不允许用于 2MB 大页，会触发
+        // EPT misconfiguration）。若后续设备因 MMIO 缓存语义出现 subtle 问题，再对
+        // MMIO 改用 4KB UC 页表精确映射。
+        pd[pdOffset] = hpa | EPT_READ | EPT_WRITE | EPT_EXECUTE | EPT_MEMORY_TYPE_WB | EPT_IGNORE_PAT | EPT_SUPER_PAGE | EPT_ACCESSED;
+        mappedPages++;
     }
 
     ExFreePool(ranges);
@@ -1093,8 +1098,8 @@ static ULONG64 VtBuildEptIdentityMap(PVOID* outPml4Va, PVOID* outPdptVa)
     if (outPml4Va) *outPml4Va = pml4Va;
     if (outPdptVa) *outPdptVa = pdptVa;
 
-    DBG_PRINT("[ReceiptDriver] EPT identity map：%lu 个 PD 页（覆盖 %llu GB），映射 %llu 个 2MB 页\n",
-        g_eptPdPageCount, (ULONG64)g_eptPdPageCount, mappedPages);
+    DBG_PRINT("[ReceiptDriver] EPT identity map：%lu 个 PD 页（覆盖 %llu GB，RAM 顶 0x%llX），映射 %llu 个 2MB 页\n",
+        g_eptPdPageCount, (ULONG64)g_eptPdPageCount, maxEnd, mappedPages);
 
     return pml4Pa | (6ULL << 3) | 3;
 }
@@ -1135,7 +1140,13 @@ static BOOLEAN VtInitVmcs(VT_PER_CORE* core)
     // 开启 use MSR bitmaps（bit 28）：SDM 25.1.3 规定 use_msr_bitmaps=0 时 guest 任何
     // RDMSR/WRMSR 都无条件 vmexit（且此时无 MSR bitmap 地址字段），必须开启它并配
     // bitmap 才能精确放行，避免每次 MSR 访问都落入 handler 造成语义错误 + 性能灾难。
-    ULONG64 pinCtls = VtAdjustPinCtls(PIN_BASED_EXT_INTR_EXITING);
+    // 关键：必须同时开启 external-interrupt exiting（bit 0）与 acknowledge interrupt
+    // on exit（bit 15）。若只开 exiting 不 ack：vmexit 时 CPU 不 ack 中断，
+    // VM-exit interruption-information 的 valid 位=0，handler 读不到向量无法注入，
+    // 且该中断在本地 APIC IRR 保持 pending → VMRESUME 后立即再次触发 vmexit →
+    // 无限循环（guest 永远无法前进，表现为系统死机）。ack 后 CPU 把 IRR→ISR，
+    // valid=1 且含向量，handler 注入后 guest 处理并 EOI，语义正确。
+    ULONG64 pinCtls = VtAdjustPinCtls(PIN_BASED_EXT_INTR_EXITING | PIN_BASED_ACK_INTR_ON_EXIT);
     ULONG64 procCtls = VtAdjustProcCtls(PROC_BASED_SECONDARY_CONTROLS | PROC_BASED_CPUID_EXITING | PROC_BASED_USE_MSR_BITMAPS);
     ULONG64 proc2Ctls = VtAdjustProc2Ctls(PROC2_ENABLE_EPT | PROC2_ENABLE_VPID | PROC2_ENABLE_RDTSCP);
     // host address space size（bit 9）+ load IA32_EFER（bit 21）：让 host EFER 字段生效

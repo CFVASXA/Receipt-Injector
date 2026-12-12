@@ -460,7 +460,7 @@
                                 <TextBlock Text="基于 Intel VT-x / AMD-V 的裸 Hypervisor：进入 VMX root 后，提供 EPT 内存隐藏、CPUID 拦截、反调试。需先加载驱动，且 CPU 需在 BIOS 启用 VT-x。" FontSize="11.5" Foreground="{StaticResource B.TextDim}" TextWrapping="Wrap" Margin="0,0,0,14"/>
                                 <WrapPanel>
                                     <Button x:Name="VtProbeBtn" Content="探测 VT-x 能力" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" Click="VtProbe_Click"/>
-                                    <Button x:Name="VtStartBtn" Content="启动 Hypervisor" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" Click="VtStart_Click"/>
+                                    <Button x:Name="VtStartBtn" Content="启动 Hypervisor（已停用）" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" IsEnabled="False" ToolTip="已停用：系统日志记录 BugCheck 0xEF，先完成转储分析与安全验证"/>
                                     <Button x:Name="VtStopBtn" Content="停止 Hypervisor" Style="{StaticResource DangerButton}" Margin="0,0,10,0" Click="VtStop_Click"/>
                                     <Button x:Name="VtStatusBtn" Content="查询状态" Style="{StaticResource GhostButton}" Margin="0,0,10,0" Click="VtStatus_Click"/>
                                 </WrapPanel>
@@ -488,7 +488,7 @@
                                     <Button Content="遥测静默" Style="{StaticResource GhostButton}" Padding="16,0" Margin="0,0,8,8" Click="PatchTelemetryAll_Click" ToolTip="Patch EtwEventWrite / NtTraceEvent / EtwEventWriteFull 全链路遥测出口"/>
                                     <Button Content="NTDLL Unhooking" Style="{StaticResource GhostButton}" Padding="16,0" Margin="0,0,8,8" Click="UnhookNtdll_Click"/>
                                     <Button Content="Call Stack 伪装锚点" Style="{StaticResource GhostButton}" Padding="16,0" Margin="0,0,8,8" Click="SpoofAnchor_Click" ToolTip="解析 kernel32!BaseThreadInitThunk 作为合成栈帧返回锚点（Call Stack Spoofing 原语）"/>
-                                    <Button Content="标记关键进程" Style="{StaticResource GhostButton}" Padding="16,0" Margin="0,0,8,8" Click="CriticalProcess_Click" ToolTip="RtlSetProcessIsCritical：进程退出即蓝屏，反终止（Sleep Obfuscation 配套）"/>
+                                    <Button Content="关键进程保护（已停用）" Style="{StaticResource GhostButton}" Padding="16,0" Margin="0,0,8,8" IsEnabled="False" ToolTip="已停用：标记关键进程会在意外退出时触发系统崩溃"/>
                                     <Button Content="虚拟化检测 (vT)" Style="{StaticResource GhostButton}" Padding="16,0" Margin="0,0,8,8" Click="HypervisorDetect_Click" ToolTip="检测 Hyper-V / VMware / VirtualBox / KVM / Xen 等虚拟化环境（CPUID vendor + 内核接口 + 固件 + MAC + 注册表多维度交叉）"/>
                                 </WrapPanel>
 
@@ -504,7 +504,7 @@
                                     <TextBlock Text="隐藏" FontSize="13" Style="{StaticResource SectionTitle}"/>
                                 </StackPanel>
                                 <WrapPanel>
-                                    <Button Content="隐藏自身" Style="{StaticResource PrimaryButton}" Padding="16,0" Margin="0,0,8,8" Click="SelfHide_Click" ToolTip="隐藏 Receipt 自身窗口 + 隐藏自身 exe 文件（Hidden+System 属性）"/>
+                                    <Button Content="自身状态" Style="{StaticResource PrimaryButton}" Padding="16,0" Margin="0,0,8,8" Click="SelfHide_Click" ToolTip="查看程序运行路径与可见性状态；不隐藏文件或绕过安全监控"/>
                                     <Button Content="隐藏窗口" Style="{StaticResource GhostButton}" Padding="16,0" Margin="0,0,8,8" Click="HideWindow_Click"/>
                                     <Button Content="隐藏文件" Style="{StaticResource GhostButton}" Padding="16,0" Margin="0,0,8,8" Click="HideFile_Click"/>
                                     <Button Content="时间戳抹除" Style="{StaticResource GhostButton}" Padding="16,0" Margin="0,0,8,8" Click="RandomTimestamp_Click"/>

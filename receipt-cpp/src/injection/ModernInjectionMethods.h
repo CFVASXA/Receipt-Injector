@@ -242,15 +242,20 @@ struct StackBombingMethod : IInjectMethod {
 
         // 使用线程当前栈指针作为 payload 载体（栈上分配空间）
         uint64_t rsp = threadCtx.Rsp;
+        uint64_t originalRip = threadCtx.Rip;
         std::wstring pathWithNull = MakeNullTerminated(ctx.dllPath);
         size_t pathByteLen = pathWithNull.size() * sizeof(wchar_t);
-        int scLen = static_cast<int>(BuildLoadLibrary(loadLib, 0).size());
+        // 用 BuildHijack（保存易失寄存器 → 调 LoadLibrary → 恢复 → jmp 原 RIP）。
+        // 原实现用 BuildLoadLibrary（ret 结尾）但 RSP 未布置返回地址，ret 会弹出
+        // 原栈顶任意值跳转 → 崩溃。hijack 语义才是「改 RIP 跳入栈上代码」的正确形态。
+        std::vector<uint8_t> sc = BuildHijack(loadLib, originalRip, 0);
+        int scLen = static_cast<int>(sc.size());
         uint32_t total = static_cast<uint32_t>(scLen + pathByteLen);
 
         // 从当前 RSP 向下预留 payload 空间（栈向下增长）
         uint64_t payloadAddr = (rsp - total - 0x100) & ~0xFULL;
         uint64_t pathAddr = payloadAddr + scLen;
-        std::vector<uint8_t> sc = BuildLoadLibrary(loadLib, pathAddr);
+        sc = BuildHijack(loadLib, originalRip, pathAddr);
         std::vector<uint8_t> payload(total);
         memcpy(payload.data(), sc.data(), sc.size());
         memcpy(payload.data() + sc.size(), pathWithNull.c_str(), pathByteLen);
@@ -262,7 +267,6 @@ struct StackBombingMethod : IInjectMethod {
         }
 
         // 改 RIP 指向栈上 shellcode，恢复线程
-        uint64_t originalRip = threadCtx.Rip;
         threadCtx.Rip = payloadAddr;
         if (!SetThreadContext(hThread, &threadCtx)) {
             ResumeThread(hThread); CloseHandle(hThread);

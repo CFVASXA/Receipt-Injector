@@ -1,0 +1,43 @@
+flowchart LR
+    user[用户操作]
+
+    subgraph UI[UI 层 · C# / .NET WPF]
+        uiMain[injector-gui\nMainWindow.xaml.cs]
+        uiCore[injector-gui\nReceiptCore.cs]
+        pInvoke[P/Invoke 边界\nCore* 导出函数]
+    end
+
+    subgraph DLL[核心 DLL 层 · C++]
+        api[receipt-cpp/src\ncore_api.cpp / core_api.h]
+        driverApi[drv/Driver.h\n设备与 IOCTL 封装]
+        evasion[evasion/Evasion.h\n安全接口已熔断]
+        coreOut[ReceiptCore.dll]
+    end
+
+    subgraph SYS[系统驱动层 · C / x64 ASM]
+        dispatch[mgb_new/driver/dispatch.c\nIRP / IOCTL 分发]
+        modules[驱动模块\nob_protect.c · cm_hide.c · vtx.c]
+        vmexit[vmexit.asm\nVM-exit 入口]
+        sysOut[ReceiptDriver.sys]
+    end
+
+    user --> uiMain
+    uiMain --> uiCore
+    uiCore --> pInvoke
+    pInvoke --> coreOut
+    coreOut --> api
+    api --> driverApi
+    api --> evasion
+    driverApi -->|CreateFile / DeviceIoControl| sysOut
+    sysOut --> dispatch
+    dispatch --> modules
+    modules --> vmexit
+
+    classDef ui fill:#1f4b6e,stroke:#6ec6ff,color:#fff
+    classDef dll fill:#315b45,stroke:#71d39a,color:#fff
+    classDef sys fill:#663f28,stroke:#ffb36b,color:#fff
+    classDef boundary fill:#4b3b70,stroke:#d0a8ff,color:#fff
+    class uiMain,uiCore ui
+    class api,driverApi,evasion,coreOut dll
+    class dispatch,modules,vmexit,sysOut sys
+    class pInvoke boundary

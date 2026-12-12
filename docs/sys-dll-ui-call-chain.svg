@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 0 1600 760" role="img" aria-labelledby="title desc">
+  <title id="title">SYS(C) → DLL(C++) → UI(C#) 三层调用链</title>
+  <desc id="desc">展示用户操作经过 C# UI、C++ 核心 DLL、C 驱动与汇编 VM exit 的调用路径。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0,0 L10,3 L0,6 Z" fill="#cbd5e1"/></marker>
+    <style>
+      .bg{fill:#101827}.title{font:700 30px Arial,sans-serif;fill:#f8fafc}.subtitle{font:16px Arial,sans-serif;fill:#a9b7c8}
+      .lane{stroke-width:2}.uiLane{fill:#183b57;stroke:#55b7ef}.dllLane{fill:#244a38;stroke:#6ed19a}.sysLane{fill:#50331f;stroke:#f2aa67}
+      .box{stroke-width:1.5;rx:12}.ui{fill:#24577c;stroke:#75c9f4}.dll{fill:#35684d;stroke:#83dba5}.sys{fill:#754b2f;stroke:#ffc080}.boundary{fill:#514075;stroke:#d5b9ff}
+      .label{font:700 18px Arial,sans-serif;fill:#fff}.small{font:14px Arial,sans-serif;fill:#e7edf5}.laneTitle{font:700 22px Arial,sans-serif;fill:#fff}
+      .edge{stroke:#cbd5e1;stroke-width:2;fill:none;marker-end:url(#arrow)}.edgeText{font:13px Arial,sans-serif;fill:#cbd5e1}
+    </style>
+  </defs>
+  <rect class="bg" width="1600" height="760"/>
+  <text x="60" y="58" class="title">三层调用链：SYS(C) → DLL(C++) → UI(C#)</text>
+  <text x="60" y="88" class="subtitle">ReceiptDriver.sys · ReceiptCore.dll · Receipt.exe / Receipt.dll</text>
+
+  <rect x="50" y="125" width="1500" height="170" rx="18" class="lane uiLane"/>
+  <rect x="50" y="320" width="1500" height="190" rx="18" class="lane dllLane"/>
+  <rect x="50" y="535" width="1500" height="170" rx="18" class="lane sysLane"/>
+  <text x="78" y="160" class="laneTitle">UI 层 · C# / .NET WPF</text>
+  <text x="78" y="355" class="laneTitle">核心 DLL 层 · C++</text>
+  <text x="78" y="570" class="laneTitle">系统驱动层 · C / x64 ASM</text>
+
+  <rect x="95" y="195" width="185" height="70" class="box boundary"/>
+  <text x="187" y="224" text-anchor="middle" class="label">用户操作</text>
+  <text x="187" y="247" text-anchor="middle" class="small">按钮 / 页面事件</text>
+  <rect x="335" y="195" width="245" height="70" class="box ui"/>
+  <text x="457" y="224" text-anchor="middle" class="label">MainWindow.xaml.cs</text>
+  <text x="457" y="247" text-anchor="middle" class="small">UI 业务流程</text>
+  <rect x="635" y="195" width="245" height="70" class="box ui"/>
+  <text x="757" y="224" text-anchor="middle" class="label">ReceiptCore.cs</text>
+  <text x="757" y="247" text-anchor="middle" class="small">P/Invoke 包装</text>
+  <rect x="935" y="195" width="245" height="70" class="box boundary"/>
+  <text x="1057" y="224" text-anchor="middle" class="label">Core* 导出边界</text>
+  <text x="1057" y="247" text-anchor="middle" class="small">C# → C++ ABI</text>
+  <rect x="1235" y="195" width="245" height="70" class="box ui"/>
+  <text x="1357" y="224" text-anchor="middle" class="label">Receipt.exe / DLL</text>
+  <text x="1357" y="247" text-anchor="middle" class="small">用户态进程</text>
+
+  <path d="M280 230 H335" class="edge"/><path d="M580 230 H635" class="edge"/><path d="M880 230 H935" class="edge"/><path d="M1180 230 H1235" class="edge"/>
+
+  <rect x="175" y="395" width="245" height="78" class="box dll"/>
+  <text x="297" y="426" text-anchor="middle" class="label">core_api.cpp / .h</text>
+  <text x="297" y="450" text-anchor="middle" class="small">导出 Core* 函数</text>
+  <rect x="515" y="395" width="245" height="78" class="box dll"/>
+  <text x="637" y="426" text-anchor="middle" class="label">drv/Driver.h</text>
+  <text x="637" y="450" text-anchor="middle" class="small">服务 / 设备 / IOCTL</text>
+  <rect x="855" y="395" width="245" height="78" class="box dll"/>
+  <text x="977" y="426" text-anchor="middle" class="label">evasion/Evasion.h</text>
+  <text x="977" y="450" text-anchor="middle" class="small">危险接口已熔断</text>
+  <rect x="1195" y="395" width="245" height="78" class="box boundary"/>
+  <text x="1317" y="426" text-anchor="middle" class="label">ReceiptCore.dll</text>
+  <text x="1317" y="450" text-anchor="middle" class="small">C++ 核心产物</text>
+  <path d="M1057 265 V350 H1317 V395" class="edge"/><path d="M1195 434 H1100" class="edge"/><path d="M855 434 H760" class="edge"/><path d="M515 434 H420" class="edge"/>
+
+  <rect x="170" y="610" width="245" height="68" class="box sys"/>
+  <text x="292" y="638" text-anchor="middle" class="label">dispatch.c</text>
+  <text x="292" y="660" text-anchor="middle" class="small">IRP / IOCTL 分发</text>
+  <rect x="515" y="610" width="245" height="68" class="box sys"/>
+  <text x="637" y="638" text-anchor="middle" class="label">驱动模块（C）</text>
+  <text x="637" y="660" text-anchor="middle" class="small">ob / cm / VT-x</text>
+  <rect x="855" y="610" width="245" height="68" class="box sys"/>
+  <text x="977" y="638" text-anchor="middle" class="label">vmexit.asm</text>
+  <text x="977" y="660" text-anchor="middle" class="small">x64 VM-exit 入口</text>
+  <rect x="1195" y="610" width="245" height="68" class="box boundary"/>
+  <text x="1317" y="638" text-anchor="middle" class="label">ReceiptDriver.sys</text>
+  <text x="1317" y="660" text-anchor="middle" class="small">内核态产物</text>
+  <path d="M637 473 V550 H1317 V610" class="edge"/><path d="M1195 644 H1100" class="edge"/><path d="M855 644 H760" class="edge"/><path d="M515 644 H415" class="edge"/>
+
+  <text x="60" y="735" class="subtitle">边界：UI 只通过 P/Invoke 调用 DLL；DLL 通过设备句柄与 IOCTL 调用 SYS；SYS 不直接依赖 UI。</text>
+</svg>
