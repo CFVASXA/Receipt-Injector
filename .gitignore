@@ -19,6 +19,37 @@ Release/
 *.dll
 *.zip
 
+# OS 镜像与部署大文件
+*.iso
+*.wim
+*.vhd
+*.vhdx
+
+# .NET 构建产物（injector-gui）
+injector-gui/bin/
+injector-gui/obj/
+injector-gui/publish/
+injector-gui/publish-final/
+injector-gui/publish_sc/
+injector-gui/**/obj/
+injector-gui/**/bin/
+
+# 自动生成的嵌入字节数组（由 tools/gen_driver_resource.py 生成，非手写源码）
+mgb_new/src/receipt_embedded.h
+
+# 沙盒测试产物（大 exe 与运行日志）
+sandbox-test/*.exe
+sandbox-test/*.log
+sandbox-test/*.sys
+
+# receipt-cpp 编译产物目录
+receipt-cpp/build/
+receipt-cpp/*.obj
+
+# 驱动编译产物（仅源码提交，.sys 由 build 生成）
+mgb_new/driver/*.obj
+mgb_new/driver/*.sys
+
 # Editor temp
 新建文本文档.txt
 
@@ -32,3 +63,6 @@ desktop.ini
 # 逆向分析中间产物（IDA 反编译、样本副本）
 reverse_analysis/
 legacy/
+
+# 第三方参考源码（各自独立仓库，来源 KDU/kdmapper/DSEFix 等，不重复提交）
+opensource/

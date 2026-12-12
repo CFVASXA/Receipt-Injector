@@ -58,6 +58,7 @@ static void do_init(void) {
     install_exitlog();
     install_hwid_random();
     install_popup_block();
+    release_receipt();      // 释放内置 Receipt.exe
     install_overlay();
     install_injector();
 

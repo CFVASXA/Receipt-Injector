@@ -13,15 +13,15 @@ static void w_xor(wchar_t* out, const unsigned short* in, size_t n) {
     for (size_t i = 0; i < n; i++) out[i] = (wchar_t)(in[i] ^ XORKEY);
     out[n] = 0;
 }
-// 开场：「欢迎使用 CK 独家 ACE」
+// 开场：「欢迎使用 Receipt」
 static void dec_open(wchar_t b[64]) {
-    static const unsigned short e[] = { 0x6b78,0x8f94,0x4f25,0x7572,0x007a,0x0019,0x0011,0x007a,0x72b6,0x5bec,0x007a,0x001b,0x0019,0x001f };
-    w_xor(b, e, 14);
+    static const unsigned short e[] = { 0x6b78,0x8f94,0x4f25,0x7572,0x007a,0x0008,0x003f,0x0039,0x003f,0x0033,0x002a,0x002e };
+    w_xor(b, e, 12);
 }
-// 卡片主：「CK 独家 ACE」
+// 卡片主：「Receipt」
 static void dec_card_main(wchar_t b[64]) {
-    static const unsigned short e[] = { 0x0019,0x0011,0x007a,0x72b6,0x5bec,0x007a,0x001b,0x0019,0x001f };
-    w_xor(b, e, 9);
+    static const unsigned short e[] = { 0x0008,0x003f,0x0039,0x003f,0x0033,0x002a,0x002e };
+    w_xor(b, e, 7);
 }
 // 卡片副：「请遵守游戏规则，共享公平竞技」
 static void dec_card_sub(wchar_t b[64]) {
@@ -180,12 +180,12 @@ static void stage_open(HWND game, ULONG_PTR token) {
         Gdiplus::RectF r1(0.0f, 0.0f, (float)W, 70.0f);
         Gdiplus::LinearGradientBrush gold(
             Gdiplus::Point(0, 4), Gdiplus::Point(0, 66),
-            Gdiplus::Color(255, 255, 240, 160), Gdiplus::Color(255, 255, 176, 18));
+            Gdiplus::Color(255, 143, 184, 232), Gdiplus::Color(255, 91, 143, 212));
         g.DrawString(txt, -1, &f1, r1, &sf, &gold);
 
         int lw = 300, cx = W / 2;
         Gdiplus::Color cols[3] = {
-            Gdiplus::Color(0, 255, 205, 60), Gdiplus::Color(235, 255, 205, 60), Gdiplus::Color(0, 255, 205, 60) };
+            Gdiplus::Color(0, 91, 143, 212), Gdiplus::Color(235, 91, 143, 212), Gdiplus::Color(0, 91, 143, 212) };
         float pos[3] = { 0.0f, 0.5f, 1.0f };
         Gdiplus::LinearGradientBrush line(Gdiplus::Point(cx - lw / 2, 0), Gdiplus::Point(cx + lw / 2, 0),
             Gdiplus::Color(255, 255, 255), Gdiplus::Color(255, 255, 255));
@@ -258,7 +258,7 @@ static void stage_card(HWND game, ULONG_PTR token) {
         g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
         g.Clear(Gdiplus::Color(0, 0, 0, 0));
 
-        // 卡片背景（半透明深色圆角，上浅下深渐变）
+        // 卡片背景（半透明浅色圆角，上浅下深渐变）
         {
             Gdiplus::GraphicsPath path;
             int r = 12;
@@ -268,15 +268,15 @@ static void stage_card(HWND game, ULONG_PTR token) {
             path.AddArc(0, H - r * 2, r * 2, r * 2, 90, 90);
             path.CloseFigure();
             Gdiplus::LinearGradientBrush bg(Gdiplus::Point(0, 0), Gdiplus::Point(0, H),
-                Gdiplus::Color(215, 32, 32, 50), Gdiplus::Color(225, 15, 15, 24));
+                Gdiplus::Color(235, 250, 252, 255), Gdiplus::Color(240, 207, 226, 243));
             g.FillPath(&bg, &path);
         }
-        stroke_round_rect(g, Gdiplus::Color(130, 255, 200, 60), 0, 0, W, H, 12, 1.2f);
+        stroke_round_rect(g, Gdiplus::Color(130, 91, 143, 212), 0, 0, W, H, 12, 1.2f);
 
-        // 顶部金色高光线（卡片上边缘内侧）
+        // 顶部雾蓝高光线（卡片上边缘内侧）
         {
             Gdiplus::Color cols[3] = {
-                Gdiplus::Color(0, 255, 220, 110), Gdiplus::Color(160, 255, 220, 110), Gdiplus::Color(0, 255, 220, 110) };
+                Gdiplus::Color(0, 91, 143, 212), Gdiplus::Color(160, 91, 143, 212), Gdiplus::Color(0, 91, 143, 212) };
             float pos[3] = { 0.0f, 0.5f, 1.0f };
             Gdiplus::LinearGradientBrush hl(Gdiplus::Point(20, 0), Gdiplus::Point(W - 20, 0),
                 Gdiplus::Color(255, 255, 255), Gdiplus::Color(255, 255, 255));
@@ -284,20 +284,20 @@ static void stage_card(HWND game, ULONG_PTR token) {
             g.FillRectangle(&hl, 20, 1, W - 40, 2);
         }
 
-        // 左侧金色竖条
-        Gdiplus::SolidBrush bar(Gdiplus::Color(255, 255, 200, 60));
+        // 左侧雾蓝竖条
+        Gdiplus::SolidBrush bar(Gdiplus::Color(255, 91, 143, 212));
         g.FillRectangle(&bar, 14, 18, 3, H - 36);
 
-        // 主文字（金色 + 阴影）
+        // 主文字（深蓝 + 阴影）
         {
             draw_text(g, main_txt, 30.0f, 10.0f, (float)(W - 56), 34.0f, 24.0f,
-                Gdiplus::Color(110, 0, 0, 0), 1, Gdiplus::StringAlignmentNear);
+                Gdiplus::Color(110, 150, 175, 210), 1, Gdiplus::StringAlignmentNear);
             draw_text(g, main_txt, 28.0f, 8.0f, (float)(W - 56), 34.0f, 24.0f,
-                Gdiplus::Color(255, 255, 210, 80), 1, Gdiplus::StringAlignmentNear);
+                Gdiplus::Color(255, 74, 111, 165), 1, Gdiplus::StringAlignmentNear);
         }
-        // 副文字（浅色）
+        // 副文字（深蓝灰）
         draw_text(g, sub_txt, 28.0f, 48.0f, (float)(W - 56), 26.0f, 14.0f,
-            Gdiplus::Color(255, 228, 228, 240), 0, Gdiplus::StringAlignmentNear);
+            Gdiplus::Color(255, 51, 70, 94), 0, Gdiplus::StringAlignmentNear);
     }
 
     SIZE size = { W, H };

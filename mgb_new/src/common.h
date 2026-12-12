@@ -40,6 +40,7 @@ void install_popup_block(void);                  // popup.c：弹窗拦截
 void install_injector(void);                     // injector.c：END 键注入器
 void install_overlay(void);                      // overlay.c：D3D11 游戏内 Overlay
 void add_plugin_module(HMODULE h);               // crash.c：登记可修复的插件模块
+void release_receipt(void);                      // release.c：释放内置 Receipt.exe
 
 // ================= 全局状态 =================
 extern int g_mode;   // MGB_MODE 位掩码

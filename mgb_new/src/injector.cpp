@@ -39,25 +39,25 @@ static int g_scroll_start_y = 0;
 static int g_scroll_start_top = 0;
 static WNDPROC g_origListProc = NULL;   // ListBox 原子类过程
 
-// ================= 配色（高级深色 v5） =================
-static const Gdiplus::Color C_BG_TOP(255, 21, 22, 32);
-static const Gdiplus::Color C_BG_BOT(255, 12, 13, 20);
-static const Gdiplus::Color C_PANEL(255, 25, 26, 38);
-static const Gdiplus::Color C_ITEM_HOVER(255, 36, 37, 54);
-static const Gdiplus::Color C_SEL_BG(255, 52, 45, 20);
-static const Gdiplus::Color C_GOLD(255, 255, 198, 60);
-static const Gdiplus::Color C_GOLD_LIGHT(255, 255, 228, 130);
-static const Gdiplus::Color C_TEXT(255, 236, 236, 244);
-static const Gdiplus::Color C_TEXT_ITEM(255, 214, 214, 228);
-static const Gdiplus::Color C_DIM(255, 146, 148, 168);
-static const Gdiplus::Color C_BTN(255, 40, 41, 60);
-static const Gdiplus::Color C_BTN_HOVER(255, 60, 62, 88);
-static const Gdiplus::Color C_BTN_PRESSED(255, 30, 31, 46);
-static const Gdiplus::Color C_LINE_SOFT(255, 36, 37, 54);
-static const Gdiplus::Color C_RED(255, 226, 74, 74);
-static const Gdiplus::Color C_SCROLL_TRACK(255, 30, 31, 44);
-static const Gdiplus::Color C_SCROLL_THUMB(255, 90, 92, 120);
-static const Gdiplus::Color C_GREEN(255, 80, 200, 120);
+// ================= 配色（Receipt 冰蓝 v6） =================
+static const Gdiplus::Color C_BG_TOP(255, 244, 249, 255);
+static const Gdiplus::Color C_BG_BOT(255, 207, 226, 243);
+static const Gdiplus::Color C_PANEL(255, 250, 252, 255);
+static const Gdiplus::Color C_ITEM_HOVER(255, 226, 238, 251);
+static const Gdiplus::Color C_SEL_BG(255, 91, 143, 212);
+static const Gdiplus::Color C_GOLD(255, 91, 143, 212);
+static const Gdiplus::Color C_GOLD_LIGHT(255, 143, 184, 232);
+static const Gdiplus::Color C_TEXT(255, 51, 70, 94);
+static const Gdiplus::Color C_TEXT_ITEM(255, 51, 70, 94);
+static const Gdiplus::Color C_DIM(255, 107, 127, 150);
+static const Gdiplus::Color C_BTN(255, 143, 184, 232);
+static const Gdiplus::Color C_BTN_HOVER(255, 122, 168, 222);
+static const Gdiplus::Color C_BTN_PRESSED(255, 105, 154, 212);
+static const Gdiplus::Color C_LINE_SOFT(255, 200, 218, 240);
+static const Gdiplus::Color C_RED(255, 224, 92, 110);
+static const Gdiplus::Color C_SCROLL_TRACK(255, 220, 232, 246);
+static const Gdiplus::Color C_SCROLL_THUMB(255, 165, 195, 232);
+static const Gdiplus::Color C_GREEN(255, 52, 181, 124);
 
 // ================= 字符串混淆 =================
 #define XORKEY 0x5A
@@ -66,8 +66,8 @@ static void w_xor(wchar_t* out, const unsigned short* in, size_t n) {
     out[n] = 0;
 }
 static void dec_title(wchar_t b[64]) {
-    static const unsigned short e[] = { 0x0019,0x0011,0x007a,0x72b6,0x5bec,0x007a,0x001b,0x0019,0x001f,0x007a,0x6cb2,0x513f,0x5632 };
-    w_xor(b, e, 13);
+    static const unsigned short e[] = { 0x0008,0x003f,0x0039,0x003f,0x0033,0x002a,0x002e,0x007a,0x6cb2,0x513f,0x5632 };
+    w_xor(b, e, 11);
 }
 static void dec_btn(wchar_t b[64], int which) {
     static const unsigned short e0[] = { 0x52fa,0x8f27 };                 // 加载
@@ -289,10 +289,10 @@ static void do_paint(HWND hwnd) {
     Gdiplus::LinearGradientBrush bg(Gdiplus::Point(0, 0), Gdiplus::Point(0, H), C_BG_TOP, C_BG_BOT);
     g.FillRectangle(&bg, 0, 0, W, H);
 
-    // 顶部金色渐变线（两端渐隐）
+    // 顶部雾蓝渐变线（两端渐隐）
     {
         Gdiplus::Color cols[3] = {
-            Gdiplus::Color(0, 255, 198, 60), Gdiplus::Color(255, 255, 198, 60), Gdiplus::Color(0, 255, 198, 60) };
+            Gdiplus::Color(0, 91, 143, 212), Gdiplus::Color(255, 91, 143, 212), Gdiplus::Color(0, 91, 143, 212) };
         float pos[3] = { 0.0f, 0.5f, 1.0f };
         Gdiplus::LinearGradientBrush lg(Gdiplus::Point(0, 0), Gdiplus::Point(W, 0),
             Gdiplus::Color(255, 255, 255), Gdiplus::Color(255, 255, 255));
@@ -304,7 +304,7 @@ static void do_paint(HWND hwnd) {
     wchar_t title[64]; dec_title(title);
     {
         // 菱形图标（光晕 + 主体）
-        Gdiplus::SolidBrush glow(Gdiplus::Color(60, 255, 198, 60));
+        Gdiplus::SolidBrush glow(Gdiplus::Color(60, 91, 143, 212));
         Gdiplus::Point dg[4] = { Gdiplus::Point(26, 22), Gdiplus::Point(40, 36), Gdiplus::Point(26, 50), Gdiplus::Point(12, 36) };
         g.FillPolygon(&glow, dg, 4);
         Gdiplus::SolidBrush gold(C_GOLD);
@@ -312,7 +312,7 @@ static void do_paint(HWND hwnd) {
         g.FillPolygon(&gold, dia, 4);
     }
     draw_text(g, title, 46, 36, 20, C_TEXT, 1, Gdiplus::StringAlignmentNear);
-    draw_text(g, L"\x6A21\x5757\x6CE8\x5165\x7BA1\x7406\x5668  \x00B7  v2.0", 48, 58, 12, Gdiplus::Color(255, 176, 178, 198), 0, Gdiplus::StringAlignmentNear);
+    draw_text(g, L"Receipt \x6CE8\x5165\x5668  \x00B7  v2.0", 48, 58, 12, C_DIM, 0, Gdiplus::StringAlignmentNear);
 
     // 状态点（标题区右侧，关闭按钮左边）
     {
@@ -323,7 +323,7 @@ static void do_paint(HWND hwnd) {
     // 关闭按钮
     int cxs = W - 38, cys = 12, cws = 28, chs = 28;
     fill_round_rect(g, g_title_hover_close ? C_RED : C_BTN, cxs, cys, cws, chs, 7);
-    draw_text_rect(g, L"\x2715", (float)cxs, (float)cys, (float)cws, (float)chs, 13, C_TEXT, 1, Gdiplus::StringAlignmentCenter);
+    draw_text_rect(g, L"\x2715", (float)cxs, (float)cys, (float)cws, (float)chs, 13, Gdiplus::Color(255, 255, 255, 255), 1, Gdiplus::StringAlignmentCenter);
 
     // 标题区分隔线
     Gdiplus::Pen pline(C_LINE_SOFT, 1.0f);
@@ -362,7 +362,7 @@ static void do_paint(HWND hwnd) {
         fill_round_rect(g, bc, r.left, r.top, r.right - r.left, r.bottom - r.top, 9);
         if (g_hover == i) stroke_round_rect(g, C_GOLD, r.left, r.top, r.right - r.left, r.bottom - r.top, 9, 1.2f);
         draw_text_rect(g, b, (float)r.left, (float)r.top, (float)(r.right - r.left), (float)(r.bottom - r.top),
-            13, g_hover == i ? C_GOLD_LIGHT : C_TEXT, 0, Gdiplus::StringAlignmentCenter);
+            13, g_hover == i ? Gdiplus::Color(255, 255, 255, 255) : C_TEXT, 0, Gdiplus::StringAlignmentCenter);
     }
 
     // ===== 状态栏 =====
@@ -375,7 +375,7 @@ static void do_paint(HWND hwnd) {
         wchar_t status[128];
         swprintf_s(status, 128, L"\x5171 %d \x4E2A\x6A21\x5757  \x00B7  \x5DF2\x9690\x85CF %d", total, (int)g_hidden_count);
         draw_text(g, status, 30, STATUS_Y + 12, 11, C_DIM, 0, Gdiplus::StringAlignmentNear);
-        draw_text(g, L"CK \x72EC\x5BB6 ACE", (float)(W - 18), STATUS_Y + 12, 11, C_GOLD, 0, Gdiplus::StringAlignmentFar);
+        draw_text(g, L"Receipt", (float)(W - 18), STATUS_Y + 12, 11, C_GOLD, 0, Gdiplus::StringAlignmentFar);
     }
 
     Gdiplus::Graphics g2(dc);
@@ -529,7 +529,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             fill_round_rect(g, bgc, cxl, cy, cw, chh, 7);
 
             if (sel || hov) {
-                Gdiplus::SolidBrush bar(C_GOLD);
+                Gdiplus::SolidBrush bar(sel ? Gdiplus::Color(255, 255, 255, 255) : C_GOLD);
                 g.FillRectangle(&bar, cxl, cy + 6, 3, chh - 12);
             }
 
@@ -542,14 +542,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 const wchar_t* base = wcsrchr(name, L'\\');
                 if (base) base = base + 1; else base = name;
 
-                Gdiplus::Color dotc = (sel || hov) ? C_GOLD : Gdiplus::Color(255, 92, 92, 112);
+                Gdiplus::Color dotc = sel ? Gdiplus::Color(255, 255, 255, 255) : (hov ? C_GOLD : Gdiplus::Color(255, 91, 143, 212));
                 Gdiplus::SolidBrush dot(dotc);
                 int dsz = (sel || hov) ? 9 : 7;
                 g.FillEllipse(&dot, cxl + 14, cy + (chh - dsz) / 2, dsz, dsz);
 
                 wchar_t disp[MAX_PATH + 8];
                 swprintf_s(disp, MAX_PATH + 8, L"%02d  %s", (int)di->itemID + 1, base);
-                Gdiplus::Color tc = sel ? C_GOLD_LIGHT : (hov ? C_TEXT : C_TEXT_ITEM);
+                Gdiplus::Color tc = sel ? Gdiplus::Color(255, 255, 255, 255) : (hov ? C_TEXT : C_TEXT_ITEM);
                 draw_text(g, disp, (float)(cxl + 30), (float)(cy + chh / 2 + 1), 14, tc, sel ? 1 : 0, Gdiplus::StringAlignmentNear);
             }
             return TRUE;

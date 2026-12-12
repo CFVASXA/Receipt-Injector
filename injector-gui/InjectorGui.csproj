@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>Receipt</AssemblyName>
+    <RootNamespace>Receipt</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Receipt.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 跨机器可运行：self-contained 发布，不依赖目标机安装 .NET 运行时 -->
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>false</PublishSingleFile>
+    <PublishReadyToRun>false</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="test\**\*.cs" />
+    <Content Remove="test\**\*" />
+    <None Remove="test\**\*" />
+    <EmbeddedResource Remove="test\**\*" />
+    <Compile Remove="icon-gen\**\*.cs" />
+    <Content Remove="icon-gen\**\*" />
+    <None Remove="icon-gen\**\*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="MainForm.cs" />
+    <None Remove="wwwroot\**\*" />
+    <Content Remove="wwwroot\**\*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="logo.jpg" />
+  </ItemGroup>
+
+  <!-- 跨机器可运行：把 ReceiptCore.dll 和驱动文件复制到输出目录（构建后） -->
+  <ItemGroup>
+    <CoreBinaries Include="..\receipt-cpp\build\ReceiptCore.dll" />
+    <CoreBinaries Include="..\receipt-cpp\build\ReceiptDriver.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\IntelDriver.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\DellDBUtil.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\RTCore64.sys" />
+  </ItemGroup>
+  <Target Name="CopyCoreBinaries" AfterTargets="Build">
+    <Copy SourceFiles="@(CoreBinaries)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('%(FullPath)')" />
+  </Target>
+  <Target Name="CopyCoreBinariesPublish" AfterTargets="Publish">
+    <Copy SourceFiles="@(CoreBinaries)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="Exists('%(FullPath)')" />
+  </Target>
+
+</Project>
