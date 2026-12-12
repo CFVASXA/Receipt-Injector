@@ -49,9 +49,24 @@
   <ItemGroup>
     <CoreBinaries Include="..\receipt-cpp\build\ReceiptCore.dll" />
     <CoreBinaries Include="..\receipt-cpp\build\ReceiptDriver.sys" />
-    <CoreBinaries Include="..\receipt-cpp\build\IntelDriver.sys" />
     <CoreBinaries Include="..\receipt-cpp\build\DellDBUtil.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\wnBios64.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\PGRHostControl.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\EneIo64.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\GLCKIO2.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\WinIo.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\inpoutx64.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\Cormem.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\Gdrv.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\SysDrv3S.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\AsIO2.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\AsIO3.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\AsusCertService.exe" />
+    <CoreBinaries Include="..\receipt-cpp\build\Taigei32.u.dll" />
+    <CoreBinaries Include="..\receipt-cpp\build\EneTechIo64.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\PdFwKrnl.sys" />
     <CoreBinaries Include="..\receipt-cpp\build\RTCore64.sys" />
+    <CoreBinaries Include="..\receipt-cpp\build\IntelDriver.sys" />
   </ItemGroup>
   <Target Name="CopyCoreBinaries" AfterTargets="Build">
     <Copy SourceFiles="@(CoreBinaries)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('%(FullPath)')" />
