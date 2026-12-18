@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Receipt 管理员端 · 公告 / 云变量 / 自定义响应</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft YaHei","Segoe UI",system-ui,sans-serif; background: linear-gradient(135deg,#f7fbff 0%,#eaf2fc 55%,#d9e7f6 100%); color: #2c3e54; min-height: 100vh; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 16px 16px 30px; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  h1 { font-size: 19px; margin: 0; color: #4a6fa5; }
+  .sub { font-size: 12px; color: #7a8ca1; }
+  .tabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+  .tab { height: 34px; padding: 0 16px; border-radius: 8px; border: 1px solid #c2d6ec; background: #fff; color: #4a6fa5; cursor: pointer; font-size: 13px; }
+  .tab.active { background: linear-gradient(135deg,#8fb8e8,#5b8fd4,#7a8fd8); color: #fff; border: none; font-weight: 600; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  iframe { width: 100%; height: 760px; border: 1px solid #c2d6ec; border-radius: 14px; background: #fff; }
+  .card { background: rgba(255,255,255,.85); border: 1px solid #c2d6ec; border-radius: 14px; box-shadow: 0 6px 22px rgba(74,111,165,.10); padding: 16px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .row input { height: 34px; border: 1px solid #c2d6ec; border-radius: 8px; padding: 0 10px; font-size: 13px; background: #fff; color: #2c3e54; outline: none; }
+  .row input.k { width: 240px; font-weight: 600; }
+  .row input.v { flex: 1; }
+  .row input:focus { border-color: #5b8fd4; }
+  button.btn { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #c2d6ec; background: #fff; color: #4a6fa5; font-size: 12.5px; cursor: pointer; }
+  button.btn:hover { border-color: #5b8fd4; }
+  button.btn.primary { background: linear-gradient(135deg,#8fb8e8,#5b8fd4,#7a8fd8); color: #fff; border: none; font-weight: 600; }
+  button.btn.danger { color: #e05c6e; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .toolbar input[type=password] { flex: 1; min-width: 240px; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid #c2d6ec; background: #fff; font-size: 12px; outline: none; }
+  .hint { font-size: 11.5px; color: #7a8ca1; margin: 0 0 12px; line-height: 1.7; }
+  .status { font-size: 12px; margin-top: 10px; min-height: 18px; word-break: break-all; color: #566b83; }
+  .status.ok { color: #2fa97a; } .status.err { color: #e05c6e; }
+  .badge { display: inline-block; background: #dcebff; color: #4a6fa5; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 8px; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Receipt 管理员端</h1>
+      <div class="sub">公告管理 · 云变量（含卡密验证开关）· 自定义响应文案 —— 保存即发布到在线仓库并刷新 CDN</div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="ann">公告管理</button>
+    <button class="tab" data-tab="vars">云变量 / 自定义响应</button>
+    <button class="tab" data-tab="link" onclick="window.open('editor.html?v=3','_blank')">单独打开旧编辑器 ↗</button>
+  </div>
+
+  <!-- 公告管理：复用 editor.html -->
+  <div class="panel active" id="panel-ann">
+    <iframe src="editor.html?v=3" title="公告管理"></iframe>
+  </div>
+
+  <!-- 云变量 / 自定义响应 -->
+  <div class="panel" id="panel-vars">
+    <div class="card">
+      <div class="toolbar">
+        <input id="token" type="password" placeholder="GitHub 令牌（repo 权限的 Personal Access Token，仅保存在本浏览器）">
+        <button class="btn" id="btnReload">重新加载</button>
+        <button class="btn" id="btnAdd">＋ 添加变量</button>
+        <button class="btn primary" id="btnSave">保存并发布</button>
+      </div>
+      <p class="hint">
+        <span class="badge">license_enabled</span>是否开启卡密验证：<b>1</b>=开启（默认，需卡密激活+心跳），<b>0</b>=关闭（跳过激活直接进入）。<br>
+        <span class="badge">announcement_popup</span>启动时是否弹出未读公告：1=弹，0=不弹。<br>
+        <span class="badge">custom_msg_*</span>自定义响应文案（留空用默认）：<b>custom_msg_403</b> 卡密无效、<b>custom_msg_404</b> 卡密不存在、<b>custom_msg_429</b> 请求过频、<b>custom_msg_heartbeat</b> 心跳失效、<b>custom_msg_net</b> 网络异常。
+      </p>
+      <div id="rows"></div>
+      <div id="status" class="status"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const OWNER = 'CFVASXA', REPO = 'Receipt-Injector', BRANCH = 'master';
+const CV_PATH = 'announcements/cloudvars.json';
+const API = 'https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/';
+const RAW = 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/' + CV_PATH;
+const JSD = 'https://cdn.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@' + BRANCH + '/' + CV_PATH;
+
+const DEFAULTS = [
+  ['license_enabled', '1'],
+  ['announcement_popup', '1'],
+  ['custom_msg_403', ''],
+  ['custom_msg_404', ''],
+  ['custom_msg_429', ''],
+  ['custom_msg_heartbeat', ''],
+  ['custom_msg_net', ''],
+];
+
+const $ = id => document.getElementById(id);
+const tokenInput = $('token');
+tokenInput.value = localStorage.getItem('receipt_gh_token') || '';
+tokenInput.addEventListener('change', () => localStorage.setItem('receipt_gh_token', tokenInput.value.trim()));
+
+// 标签切换
+document.querySelectorAll('.tab[data-tab]').forEach(t => {
+  t.addEventListener('click', () => {
+    if (t.dataset.tab === 'link') return;
+    document.querySelectorAll('.tab[data-tab]').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    $('panel-' + t.dataset.tab).classList.add('active');
+  });
+});
+
+function setStatus(msg, cls) { const s = $('status'); s.textContent = msg || ''; s.className = 'status' + (cls ? ' ' + cls : ''); }
+
+function addRow(k, v) {
+  const div = document.createElement('div'); div.className = 'row';
+  const ki = document.createElement('input'); ki.className = 'k'; ki.placeholder = '变量名'; ki.value = k || '';
+  const vi = document.createElement('input'); vi.className = 'v'; vi.placeholder = '变量值'; vi.value = v || '';
+  const del = document.createElement('button'); del.className = 'btn danger'; del.textContent = '删除';
+  del.onclick = () => div.remove();
+  div.appendChild(ki); div.appendChild(vi); div.appendChild(del);
+  $('rows').appendChild(div);
+}
+
+function renderVars(obj) {
+  $('rows').innerHTML = '';
+  const keys = Object.keys(obj || {});
+  if (!keys.length) { DEFAULTS.forEach(([k, v]) => addRow(k, v)); return; }
+  // 默认键排在前面，其余按原顺序
+  const seen = new Set();
+  DEFAULTS.forEach(([k]) => { if (k in obj) { addRow(k, obj[k]); seen.add(k); } });
+  DEFAULTS.forEach(([k, dv]) => { if (!(k in obj)) { addRow(k, dv); seen.add(k); } });
+  keys.forEach(k => { if (!seen.has(k)) addRow(k, obj[k]); });
+}
+
+function b64ToUtf8(b64) {
+  const bin = atob(String(b64).replace(/\s/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+function toBase64(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let bin = ''; const chunk = 0x8000;
+  for (let i = 0; i < u8.length; i += chunk) bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+  return btoa(bin);
+}
+async function getSha(path, token) {
+  const headers = { 'Accept': 'application/vnd.github+json' };
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const r = await fetch(API + path + '?ref=' + BRANCH + '&t=' + Date.now(), { cache: 'no-store', headers });
+  if (r.status === 404) return null;
+  if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch (e) {} throw new Error('获取文件信息失败 HTTP ' + r.status + (m ? '：' + m : '')); }
+  const j = await r.json(); return j.sha || null;
+}
+async function apiPut(path, bytes, message, token) {
+  let sha = await getSha(path, token);
+  const body = { message, content: toBase64(bytes), branch: BRANCH };
+  if (sha) body.sha = sha;
+  const headers = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Accept': 'application/vnd.github+json' };
+  let r = await fetch(API + path, { method: 'PUT', headers, body: JSON.stringify(body) });
+  if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch (e) {} throw new Error('HTTP ' + r.status + (m ? '：' + m.replace(/\n+/g, ' ') : '')); }
+  return await r.json();
+}
+
+async function loadCloudVars() {
+  setStatus('正在加载云变量...');
+  let text = null, src = '';
+  const token = tokenInput.value.trim();
+  if (token) {
+    try {
+      const r = await fetch(API + CV_PATH + '?ref=' + BRANCH + '&t=' + Date.now(), { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' } });
+      if (r.ok) { const j = await r.json(); if (j && j.content) { text = b64ToUtf8(j.content); src = 'GitHub API（最新）'; } }
+    } catch (e) {}
+  }
+  if (!text) { try { const r = await fetch(RAW + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { text = await r.text(); src = 'GitHub raw'; } } catch (e) {} }
+  if (!text) { try { const r = await fetch(JSD + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { text = await r.text(); src = 'jsDelivr'; } } catch (e) {} }
+  try {
+    if (!text) throw new Error('无法获取 cloudvars.json');
+    const data = JSON.parse(text);
+    renderVars(data.vars || {});
+    setStatus('已从 ' + src + ' 加载云变量（updated=' + (data.updated || '—') + '）', 'ok');
+  } catch (e) {
+    renderVars({});
+    setStatus('加载失败：' + e.message + '（已显示默认模板，未加载成功前请勿保存）', 'err');
+  }
+}
+
+$('btnReload').onclick = loadCloudVars;
+$('btnAdd').onclick = () => addRow('', '');
+$('btnSave').onclick = async () => {
+  const token = tokenInput.value.trim();
+  if (!token) { setStatus('请先填写 GitHub 令牌（repo 权限的 Personal Access Token）', 'err'); return; }
+  const vars = {};
+  document.querySelectorAll('#rows .row').forEach(r => {
+    const k = r.querySelector('.k').value.trim();
+    const v = r.querySelector('.v').value;
+    if (k) vars[k] = v;
+  });
+  if (!('license_enabled' in vars)) vars['license_enabled'] = '1';
+  $('btnSave').disabled = true;
+  setStatus('正在保存云变量...');
+  try {
+    const out = { updated: new Date().toISOString(), vars };
+    const bytes = new TextEncoder().encode(JSON.stringify(out, null, 2));
+    await apiPut(CV_PATH, bytes, 'chore(cloudvars): update cloud variables', token);
+    try { await fetch('https://purge.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@' + BRANCH + '/' + CV_PATH + '?t=' + Date.now(), { cache: 'no-store' }); } catch (e) {}
+    setStatus('已保存并发布！客户端下次启动/心跳生效（CDN 缓存已刷新）', 'ok');
+  } catch (e) {
+    setStatus('保存失败：' + e.message, 'err');
+  } finally {
+    $('btnSave').disabled = false;
+  }
+};
+
+loadCloudVars();
+</script>
+</body>
+</html>
