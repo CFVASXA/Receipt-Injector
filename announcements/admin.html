@@ -64,6 +64,10 @@
         <button class="btn" id="btnAdd">＋ 添加变量</button>
         <button class="btn primary" id="btnSave">保存并发布</button>
       </div>
+      <p class="hint" style="background:#fff6e6;border:1px solid #f0c987;border-radius:10px;padding:10px 12px;">
+        ⚠ <b>优先级说明</b>：卡密后端 GuYi-Access 后台（<a href="https://guyiaccess.gt.tc/" target="_blank">https://guyiaccess.gt.tc/</a>）里的「云变量」优先于本页；目前 GuYi 后台已建 8 个公开变量（license_enabled / announcement_popup / custom_msg_* / client_notice），<b>改卡密开关请到 GuYi 后台「应用管理 → 云变量」</b>；本页编辑的是 GitHub <code>cloudvars.json</code>（兜底/未在 GuYi 建的变量）。自定义响应码也在 GuYi 后台「自定义响应码」。
+        <button class="btn" style="margin-left:6px;" onclick="window.open('https://guyiaccess.gt.tc/','_blank')">打开 GuYi 后台 ↗</button>
+      </p>
       <p class="hint">
         <span class="badge">license_enabled</span>是否开启卡密验证：<b>1</b>=开启（默认，需卡密激活+心跳），<b>0</b>=关闭（跳过激活直接进入）。<br>
         <span class="badge">announcement_popup</span>启动时是否弹出未读公告：1=弹，0=不弹。<br>
