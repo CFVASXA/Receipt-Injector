@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T16:21:40Z",
+  "updated": "2026-12-18T17:01:04Z",
   "vars": {
     "license_enabled": "1",
     "announcement_popup": "1",
@@ -7,6 +7,7 @@
     "custom_msg_404": "卡密不存在，请检查是否输入有误",
     "custom_msg_429": "请求过于频繁，请稍后再试",
     "custom_msg_heartbeat": "授权校验失败，程序将退出，请重新激活",
-    "custom_msg_net": "网络异常，无法连接授权服务器，请检查网络后重试"
+    "custom_msg_net": "网络异常，无法连接授权服务器，请检查网络后重试",
+    "admin_selftest": "ok"
   }
 }
