@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Receipt 公告在线编辑</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(135deg, #f7fbff 0%, #eaf2fc 55%, #d9e7f6 100%);
+    color: #2c3e54; min-height: 100vh;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  header h1 { font-size: 20px; margin: 0; color: #4a6fa5; }
+  header .sub { font-size: 12px; color: #7a8ca1; margin-top: 2px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .toolbar input[type=password] {
+    flex: 1; min-width: 220px; height: 34px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid #c2d6ec; background: #fff; font-size: 12px; outline: none;
+  }
+  button {
+    height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #c2d6ec;
+    background: #fff; color: #4a6fa5; font-size: 12.5px; cursor: pointer;
+    transition: all .15s;
+  }
+  button:hover { border-color: #5b8fd4; }
+  button.primary {
+    background: linear-gradient(135deg, #8fb8e8, #5b8fd4, #7a8fd8); color: #fff; border: none; font-weight: 600;
+  }
+  button.danger { color: #e05c6e; }
+  button:disabled { opacity: .5; cursor: default; }
+  .layout { display: grid; grid-template-columns: 250px 1fr; gap: 14px; }
+  .card {
+    background: rgba(255,255,255,.82); border: 1px solid #c2d6ec; border-radius: 14px;
+    box-shadow: 0 6px 22px rgba(74,111,165,.10); padding: 14px;
+  }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .item {
+    padding: 9px 10px; border-radius: 9px; cursor: pointer; border: 1px solid transparent;
+  }
+  .item:hover { background: #f0f6ff; }
+  .item.active { background: #dcebff; border-color: #9cc0ee; }
+  .item .t { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .d { font-size: 11px; color: #7a8ca1; margin-top: 2px; }
+  .form label { display: block; font-size: 12px; font-weight: 600; color: #566b83; margin: 10px 0 4px; }
+  .form input[type=text], .form textarea {
+    width: 100%; border: 1px solid #c2d6ec; border-radius: 8px; background: #fff;
+    padding: 8px 10px; font-size: 13px; color: #2c3e54; outline: none; font-family: inherit;
+  }
+  .form input[type=text]:focus, .form textarea:focus { border-color: #5b8fd4; }
+  .form textarea { min-height: 150px; resize: vertical; line-height: 1.6; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  .checks { display: flex; gap: 22px; margin-top: 10px; font-size: 13px; align-items: center; }
+  .checks label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; color: #2c3e54; cursor: pointer; }
+  .imgrow { display: flex; gap: 8px; align-items: center; }
+  .imgrow input { flex: 1; }
+  .preview-img { max-width: 100%; max-height: 180px; border-radius: 10px; border: 1px solid #c2d6ec; margin-top: 8px; display: none; }
+  .status { font-size: 12px; color: #566b83; margin-top: 10px; min-height: 18px; word-break: break-all; }
+  .status.ok { color: #2fa97a; }
+  .status.err { color: #e05c6e; }
+  /* 预览弹窗 */
+  .mask { position: fixed; inset: 0; background: rgba(20,30,45,.45); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .mask.show { display: flex; }
+  .popup {
+    width: 480px; max-width: 92vw; max-height: 86vh; overflow: auto; border-radius: 16px;
+    background: linear-gradient(135deg, #f7fbff, #eaf2fc 55%, #d9e7f6); border: 1px solid #c2d6ec;
+    box-shadow: 0 16px 50px rgba(30,50,80,.35); padding: 20px;
+  }
+  .popup .badge { display: inline-block; background: #dcebff; color: #4a6fa5; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 3px 8px; }
+  .popup h2 { font-size: 17px; margin: 8px 0 4px; }
+  .popup .date { font-size: 11px; color: #7a8ca1; }
+  .popup img { max-width: 100%; max-height: 260px; border-radius: 10px; margin-top: 12px; display: block; }
+  .popup .content { margin-top: 12px; font-size: 13px; color: #566b83; white-space: pre-wrap; line-height: 1.75; }
+  .popup .foot { text-align: right; margin-top: 16px; }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Receipt 公告在线编辑</h1>
+      <div class="sub">修改后点「保存并发布」，客户端下次启动即自动获取（jsDelivr / GitHub 双通道）</div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <input id="token" type="password" placeholder="GitHub 令牌（repo 权限的 Personal Access Token，仅保存在本浏览器）">
+    <button id="btnReload">重新加载</button>
+    <button id="btnNew">＋ 新建公告</button>
+    <button id="btnPreview">预览弹窗</button>
+    <button id="btnSave" class="primary">保存并发布</button>
+  </div>
+
+  <div class="layout">
+    <div class="card">
+      <div style="font-size:12px;font-weight:700;color:#4a6fa5;margin-bottom:8px;">公告列表</div>
+      <div id="list" class="list"></div>
+    </div>
+
+    <div class="card form">
+      <div class="row">
+        <div>
+          <label>标题</label>
+          <input id="fTitle" type="text" placeholder="公告标题">
+        </div>
+        <div style="max-width:170px;">
+          <label>日期</label>
+          <input id="fDate" type="text" placeholder="2026-12-18">
+        </div>
+      </div>
+      <label>公告 ID（唯一标识，留空自动生成；改成新 ID 可让所有用户重新看到弹窗）</label>
+      <input id="fId" type="text" placeholder="留空自动生成">
+      <label>正文（支持多行）</label>
+      <textarea id="fContent" placeholder="公告正文..."></textarea>
+      <label>图片（可填公网图片 URL，或点「上传图片」存到仓库）</label>
+      <div class="imgrow">
+        <input id="fImage" type="text" placeholder="images/xxx.png 或 https://...">
+        <button id="btnUpload">上传图片</button>
+        <button id="btnClearImg" class="danger">清除</button>
+        <input id="filePick" type="file" accept="image/*" style="display:none">
+      </div>
+      <img id="imgPreview" class="preview-img" alt="图片预览">
+      <div class="checks">
+        <label><input id="fPinned" type="checkbox"> 置顶显示</label>
+        <label><input id="fPopup" type="checkbox"> 启动时自动弹窗</label>
+        <button id="btnDelete" class="danger" style="margin-left:auto;">删除此公告</button>
+      </div>
+      <div id="status" class="status"></div>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="mask">
+  <div class="popup">
+    <span class="badge">公告</span>
+    <h2 id="pvTitle"></h2>
+    <div class="date" id="pvDate"></div>
+    <img id="pvImg" alt="">
+    <div class="content" id="pvContent"></div>
+    <div class="foot"><button class="primary" onclick="document.getElementById('mask').classList.remove('show')">我知道了</button></div>
+  </div>
+</div>
+
+<script>
+const OWNER = 'CFVASXA', REPO = 'Receipt-Injector', BRANCH = 'master';
+const JSON_PATH = 'announcements/announcements.json';
+const API = 'https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/';
+const RAW_URL = 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/' + JSON_PATH;
+const JSD_URL = 'https://cdn.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@' + BRANCH + '/' + JSON_PATH;
+
+let items = [];
+let cur = -1;
+let sha = null;
+let remoteUrls = [];
+
+const $ = id => document.getElementById(id);
+const tokenInput = $('token');
+tokenInput.value = localStorage.getItem('receipt_gh_token') || '';
+tokenInput.addEventListener('change', () => localStorage.setItem('receipt_gh_token', tokenInput.value.trim()));
+
+function setStatus(msg, cls) { const s = $('status'); s.textContent = msg || ''; s.className = 'status' + (cls ? ' ' + cls : ''); }
+
+function newItem() {
+  return { id: '', title: '新公告', date: new Date().toISOString().slice(0, 10), content: '', image: '', pinned: false, popup: true };
+}
+
+function renderList() {
+  const box = $('list'); box.innerHTML = '';
+  if (!items.length) { box.innerHTML = '<div style="font-size:12px;color:#7a8ca1;padding:6px;">暂无公告</div>'; return; }
+  items.forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'item' + (i === cur ? ' active' : '');
+    const t = document.createElement('div'); t.className = 't'; t.textContent = it.title || '(无标题)';
+    const dd = document.createElement('div'); dd.className = 'd'; dd.textContent = (it.pinned ? '置顶 · ' : '') + (it.popup ? '弹窗 · ' : '') + (it.date || '');
+    d.appendChild(t); d.appendChild(dd);
+    d.onclick = () => { commitForm(); cur = i; fillForm(); renderList(); };
+    box.appendChild(d);
+  });
+}
+
+function fillForm() {
+  const it = items[cur];
+  if (!it) { $('fTitle').value = ''; $('fDate').value = ''; $('fId').value = ''; $('fContent').value = ''; $('fImage').value = ''; $('fPinned').checked = false; $('fPopup').checked = false; updateImgPreview(); return; }
+  $('fTitle').value = it.title || '';
+  $('fDate').value = it.date || '';
+  $('fId').value = it.id || '';
+  $('fContent').value = it.content || '';
+  $('fImage').value = it.image || '';
+  $('fPinned').checked = !!it.pinned;
+  $('fPopup').checked = !!it.popup;
+  updateImgPreview();
+}
+
+function commitForm() {
+  const it = items[cur];
+  if (!it) return;
+  it.title = $('fTitle').value.trim();
+  it.date = $('fDate').value.trim();
+  it.content = $('fContent').value;
+  it.image = $('fImage').value.trim();
+  it.pinned = $('fPinned').checked;
+  it.popup = $('fPopup').checked;
+  let id = $('fId').value.trim();
+  if (!id) id = (it.title + '|' + it.date).trim();
+  it.id = id;
+}
+
+function resolveImg(src) {
+  if (!src) return '';
+  if (/^(https?:|data:)/i.test(src)) return src;
+  return 'https://cdn.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@' + BRANCH + '/announcements/' + src.replace(/^\/+/, '');
+}
+
+function updateImgPreview() {
+  const src = $('fImage').value.trim();
+  const img = $('imgPreview');
+  if (!src) { img.style.display = 'none'; img.removeAttribute('src'); return; }
+  img.src = resolveImg(src);
+  img.style.display = 'block';
+  img.onerror = () => { img.style.display = 'none'; };
+}
+
+$('fImage').addEventListener('change', updateImgPreview);
+
+async function getSha(path, token) {
+  const headers = { 'Accept': 'application/vnd.github+json' };
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const r = await fetch(API + path + '?ref=' + BRANCH + '&t=' + Date.now(), { cache: 'no-store', headers });
+  if (r.status === 404) return null;
+  if (!r.ok) {
+    let msg = ''; try { msg = (await r.json()).message || ''; } catch (e) {}
+    throw new Error('获取文件信息失败 HTTP ' + r.status + (msg ? '：' + msg : ''));
+  }
+  const j = await r.json();
+  return j.sha || null;
+}
+
+function toBase64(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < u8.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function apiPut(path, bytes, message, token) {
+  let sha = await getSha(path, token);
+  const body = { message: message, content: toBase64(bytes), branch: BRANCH };
+  if (sha) body.sha = sha;
+  const putHeaders = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'Accept': 'application/vnd.github+json' };
+  let r = await fetch(API + path, { method: 'PUT', headers: putHeaders, body: JSON.stringify(body) });
+  if (r.status === 422 && !sha) {
+    // 首次拿不到 sha 时（如未鉴权被限流），带令牌重新获取一次再提交
+    sha = await getSha(path, token);
+    if (sha) {
+      body.sha = sha;
+      r = await fetch(API + path, { method: 'PUT', headers: putHeaders, body: JSON.stringify(body) });
+    }
+  }
+  if (!r.ok) {
+    let msg = ''; try { const j = await r.json(); msg = j.message || ''; } catch (e) {}
+    throw new Error('HTTP ' + r.status + (msg ? '：' + msg.replace(/\n+/g, ' ') : ''));
+  }
+  return await r.json();
+}
+
+async function loadRemote() {
+  setStatus('正在加载在线公告...');
+  try {
+    const r = await fetch(RAW_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    remoteUrls = Array.isArray(data.remoteUrls) ? data.remoteUrls : [];
+    items = Array.isArray(data.announcements) ? data.announcements.map(x => ({
+      id: x.id || '', title: x.title || '', date: x.date || '', content: x.content || '',
+      image: x.image || '', pinned: !!x.pinned, popup: !!x.popup
+    })) : [];
+    if (!items.length) items = [newItem()];
+    cur = 0;
+    fillForm(); renderList();
+    setStatus('已从在线仓库加载 ' + items.length + ' 条公告', 'ok');
+  } catch (e) {
+    setStatus('在线加载失败：' + e.message + '（可点「重新加载」重试）', 'err');
+    if (!items.length) { items = [newItem()]; cur = 0; fillForm(); renderList(); }
+  }
+}
+
+$('btnReload').onclick = loadRemote;
+
+$('btnNew').onclick = () => { commitForm(); items.unshift(newItem()); cur = 0; fillForm(); renderList(); setStatus('已新建，编辑后点「保存并发布」'); };
+
+$('btnDelete').onclick = () => {
+  if (cur < 0 || !items.length) return;
+  if (!confirm('确定删除这条公告？（保存后生效）')) return;
+  items.splice(cur, 1);
+  if (!items.length) items = [newItem()];
+  cur = 0; fillForm(); renderList();
+  setStatus('已删除，点「保存并发布」生效');
+};
+
+$('btnClearImg').onclick = () => { $('fImage').value = ''; updateImgPreview(); };
+
+$('btnUpload').onclick = () => $('filePick').click();
+$('filePick').onchange = async () => {
+  const f = $('filePick').files[0];
+  if (!f) return;
+  const token = tokenInput.value.trim();
+  if (!token) { setStatus('上传图片需要先填写 GitHub 令牌', 'err'); return; }
+  setStatus('正在上传图片 ' + f.name + ' ...');
+  try {
+    const buf = await f.arrayBuffer();
+    const name = Date.now().toString(36) + '_' + f.name.replace(/[^\w.\-\u4e00-\u9fa5]/g, '_');
+    const repoPath = 'announcements/images/' + name;
+    await apiPut(repoPath, buf, 'chore(announcements): upload ' + name, token);
+    $('fImage').value = 'images/' + name;
+    updateImgPreview();
+    setStatus('图片已上传：images/' + name + '（保存公告后生效）', 'ok');
+  } catch (e) { setStatus('图片上传失败：' + e.message, 'err'); }
+  $('filePick').value = '';
+};
+
+$('btnPreview').onclick = () => {
+  commitForm();
+  const it = items[cur] || {};
+  $('pvTitle').textContent = it.title || '(无标题)';
+  $('pvDate').textContent = it.date ? ('发布于 ' + it.date) : '';
+  $('pvContent').textContent = it.content || '';
+  const img = $('pvImg');
+  const src = resolveImg(it.image || '');
+  if (src) { img.src = src; img.style.display = 'block'; img.onerror = () => { img.style.display = 'none'; }; }
+  else { img.style.display = 'none'; img.removeAttribute('src'); }
+  $('mask').classList.add('show');
+};
+$('mask').onclick = e => { if (e.target === $('mask')) $('mask').classList.remove('show'); };
+
+$('btnSave').onclick = async () => {
+  commitForm();
+  const token = tokenInput.value.trim();
+  if (!token) { setStatus('请先填写 GitHub 令牌（repo 权限的 Personal Access Token）', 'err'); return; }
+  // 校验
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].title) { setStatus('第 ' + (i + 1) + ' 条公告缺少标题', 'err'); return; }
+    if (!items[i].id) items[i].id = (items[i].title + '|' + items[i].date).trim();
+  }
+  $('btnSave').disabled = true;
+  setStatus('正在保存到在线仓库...');
+  try {
+    const out = { remoteUrls: remoteUrls.length ? remoteUrls : [
+      'https://cdn.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@' + BRANCH + '/announcements/announcements.json',
+      'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/announcements/announcements.json'
+    ], announcements: items };
+    const bytes = new TextEncoder().encode(JSON.stringify(out, null, 2));
+    await apiPut(JSON_PATH, bytes, 'chore(announcements): update announcements.json', token);
+    try { await fetch('https://purge.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@' + BRANCH + '/' + JSON_PATH + '?t=' + Date.now()); } catch (e) {}
+    setStatus('已保存并发布！客户端下次启动即可获取（CDN 缓存已刷新）', 'ok');
+  } catch (e) {
+    setStatus('保存失败：' + e.message, 'err');
+  } finally {
+    $('btnSave').disabled = false;
+  }
+};
+
+loadRemote();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "remoteUrls": [
+    "https://cdn.jsdelivr.net/gh/CFVASXA/Receipt-Injector@master/announcements/announcements.json",
+    "https://raw.githubusercontent.com/CFVASXA/Receipt-Injector/master/announcements/announcements.json"
+  ],
+  "announcements": [
+    {
+      "id": "2026-12-18-v1.0.0-release",
+      "title": "Receipt v1.0.0 正式版发布",
+      "date": "2026-12-18",
+      "content": "感谢使用 Receipt。\n\n本次正式版更新内容：\n1. 全新界面布局：功能分区更清晰，内核驱动页拆分为双列卡片，深度隐藏与 VAD 操作归入「隐身 / 反侦测」页。\n2. 新增公告系统：标题栏铃铛查看全部公告，重要公告会在启动时自动弹出，支持配图。\n3. 驱动加载：支持 SCM 直连、DSE 原子加载与 BYOVD 手动映射，加载成功后自动启动 VT-x Hypervisor。\n4. 使用提示：首次使用请先点击「加载驱动」；如遇拦截请关闭内存完整性（HVCI）与易受攻击驱动阻止列表。\n\n如有问题请查看程序目录下的「使用说明.txt」。",
+      "image": "images/mxt0u9px_微信图片_20261205155714_342_8.jpg",
+      "pinned": true,
+      "popup": true
+    }
+  ]
+}
