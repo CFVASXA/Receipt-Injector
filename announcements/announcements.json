@@ -1,8 +1,10 @@
 {
   "remoteUrls": [
+    "https://raw.githubusercontent.com/CFVASXA/Receipt-Injector/master/announcements/announcements.json",
     "https://cdn.jsdelivr.net/gh/CFVASXA/Receipt-Injector@master/announcements/announcements.json",
-    "https://raw.githubusercontent.com/CFVASXA/Receipt-Injector/master/announcements/announcements.json"
+    "https://cfvasxa.github.io/Receipt-Injector/announcements/announcements.json"
   ],
+  "updated": "2026-12-18T14:37:49Z",
   "announcements": [
     {
       "id": "2026-12-18-v1.0.0-release",
