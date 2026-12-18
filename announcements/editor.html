@@ -392,9 +392,9 @@ $('btnSave').onclick = async () => {
   setStatus('正在保存到在线仓库...');
   try {
     const out = { remoteUrls: remoteUrls.length ? remoteUrls : [
-      'https://cdn.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@' + BRANCH + '/announcements/announcements.json',
-      'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/announcements/announcements.json'
-    ], announcements: items };
+      'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/announcements/announcements.json',
+      'https://cdn.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@' + BRANCH + '/announcements/announcements.json'
+    ], updated: new Date().toISOString(), announcements: items };
     const bytes = new TextEncoder().encode(JSON.stringify(out, null, 2));
     await apiPut(JSON_PATH, bytes, 'chore(announcements): update announcements.json', token);
     // 刷新 jsDelivr 缓存：公告 JSON + 所有本地相对路径图片
